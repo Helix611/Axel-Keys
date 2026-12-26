@@ -1,0 +1,52 @@
+id	lang	slice	task	before	typed	truth
+ru-swap-1	ru	typo	fix	я уже внёс	испрваление	исправление
+ru-swap-2	ru	typo	fix	этот редактор делает	пердпросмотр	предпросмотр
+ru-miss-1	ru	typo	fix	давай оставим эту	настроку	настройку
+ru-miss-2	ru	typo	fix	мы сделаем резервную копию перед	обновленем	обновлением
+ru-extra-1	ru	typo	fix	я остановился на следующей	остановвке	остановке
+ru-extra-2	ru	typo	fix	в этом режиме ниже нагрузка на	процесссор	процессор
+ru-replace-1	ru	typo	fix	скинь мне	сообшение	сообщение
+ru-replace-2	ru	typo	fix	забронировали новые	белеты	билеты
+ru-multi-1	ru	typo	fix	вышло новое	обнвленее	обновление
+ru-multi-2	ru	typo	fix	нужно отправить	подтврждене	подтверждение
+ru-clean-1	ru	clean	fix	проверь сохранённые	настройки	настройки
+ru-clean-2	ru	clean	fix	я уже внёс	исправление	исправление
+ru-clean-3	ru	clean	fix	поставь кружку на	подоконник	подоконник
+ru-clean-4	ru	clean	fix	эта покупка была	необязательной	необязательной
+ru-clean-5	ru	clean	fix	я с этим вариантом	согласен	согласен
+ru-clean-6	ru	clean	fix	мы обсудили это	вслух	вслух
+ru-hold-1	ru	clean	fix	это было ещё при	Ярославе	Ярославе
+ru-hold-2	ru	clean	fix	билет из	Запорожья	Запорожья
+ru-hold-3	ru	clean	fix	у меня сегодня	дедлайн	дедлайн
+ru-hold-4	ru	clean	fix	я вечером скину	видос	видос
+ru-hold-5	ru	clean	fix	в настройках разрешён	автозапуск	автозапуск
+ru-comp-1	ru	completion	complete	давай оставим эту	настр	настройку
+ru-comp-2	ru	completion	complete	эта покупка была	необяз	необязательной
+ru-comp-3	ru	completion	complete	надо отправить	подтвер	подтверждение
+ru-comp-4	ru	completion	complete	открой файл в	брауз	браузере
+en-swap-1	en	typo	fix	this is a spelling	erorr	error
+en-swap-2	en	typo	fix	the release includes new	funcitons	functions
+en-miss-1	en	typo	fix	mark it in your	calndar	calendar
+en-miss-2	en	typo	fix	open the next	chaptr	chapter
+en-extra-1	en	typo	fix	she turned in the	assignmment	assignment
+en-extra-2	en	typo	fix	read the morning	newspapper	newspaper
+en-replace-1	en	typo	fix	please save the	documant	document
+en-replace-2	en	typo	fix	the store is near the	stetion	station
+en-clean-1	en	clean	fix	set your preferred	language	language
+en-clean-2	en	clean	fix	you can print the	document	document
+en-clean-3	en	clean	fix	I remembered our	appointment	appointment
+en-clean-4	en	clean	fix	the store is near the	station	station
+en-clean-5	en	clean	fix	I would rather type	colour	colour
+en-clean-6	en	clean	fix	the next stop was	Stockholm	Stockholm
+en-clean-7	en	clean	fix	I wanted to go	anyway	anyway
+en-comp-1	en	completion	complete	she turned in the	assign	assignment
+en-comp-2	en	completion	complete	the trip was an incredible	exper	experience
+en-comp-3	en	completion	complete	a good choice is to	concent	concentrate
+en-comp-4	en	completion	complete	please open the	docum	document
+lit-1	shared	literal	fix	open	https://example.invalid/	https://example.invalid/
+lit-2	shared	literal	fix	send mail to	name@example.invalid	name@example.invalid
+lit-3	shared	literal	fix	paste the option	--config-file	--config-file
+lit-4	shared	literal	fix	open the file	settings.toml	settings.toml
+lit-5	shared	literal	fix	the tag is	AXL-1942	AXL-1942
+lit-6	shared	literal	fix	the label reads	AXEL24_Probe	AXEL24_Probe
+lit-7	shared	literal	fix	open this path	C:\Demo\settings.toml	C:\Demo\settings.toml

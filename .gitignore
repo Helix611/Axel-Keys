@@ -1,0 +1,30 @@
+target/
+train/data/
+train/venv/
+train/out/
+__pycache__/
+*.exe
+PLAN.md
+# one-off runs
+train/finish.sh
+train/compare3.sh
+train/run*.sh
+train/night.sh
+train/day.sh
+# the key that signs updates: never in git
+.keys/
+
+# Notes for those who change the code: stay on this computer.
+AGENTS.md
+PLAN-*.md
+PROMPT-*.md
+
+# Reports and plans for the owner: never in git.
+REPORT*.md
+ОТЧЁТ*.md
+
+# README pictures are drawn from here.
+_design/
+.claude/
+
+research/

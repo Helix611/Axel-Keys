@@ -1,0 +1,27 @@
+1 ICON "icon.ico"
+2 ICON "paused.ico"
+1 24 "app.manifest"
+1 VERSIONINFO
+FILEVERSION 1,8,0,0
+PRODUCTVERSION 1,8,0,0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "Comments", "Fixes typos and finishes words, entirely on this computer"
+      VALUE "CompanyName", "Axel"
+      VALUE "FileDescription", "Axel Keys"
+      VALUE "InternalName", "AxelKeys"
+      VALUE "LegalCopyright", "Copyright (c) 2026 Axel"
+      VALUE "ProductName", "Axel Keys"
+      VALUE "FileVersion", "1.8.0"
+      VALUE "ProductVersion", "1.8.0"
+      VALUE "OriginalFilename", "AxelKeys.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

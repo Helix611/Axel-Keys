@@ -1,0 +1,10 @@
+[package]
+name = "engine"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bytemuck = "1"
+rustc-hash = "2"
+fst = "0.4"
+serde = { version = "1", features = ["derive"] }
