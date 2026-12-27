@@ -12,16 +12,18 @@ use crate::token::*;
 use crate::vocab::*;
 use serde::{Deserialize, Serialize};
 
-#[path = "grammar.rs"]
-mod grammar;
 #[path = "chooser.rs"]
 pub mod chooser;
+#[path = "grammar.rs"]
+mod grammar;
 #[path = "look.rs"]
 pub mod look;
 #[path = "number.rs"]
 mod number;
 #[path = "rank.rs"]
 mod rank;
+#[path = "recovery.rs"]
+mod recovery;
 #[path = "spacing.rs"]
 mod spacing;
 
@@ -180,6 +182,13 @@ pub struct Rules {
     pub choose_new: f32,
     /// How likely a whole phrase must be to be suggested past its first word.
     pub phrase_floor: f32,
+    /// How far ahead of the next reading a badly mangled word's one must be (recovery.rs), and by how
+    /// much more in a word of up to eight letters and of up to six.
+    pub recover: f32,
+    pub recover_mid: f32,
+    pub recover_short: f32,
+    /// More still when the letters follow each other as in an ordinary word: `криптан`, `webhook`.
+    pub recover_plain: f32,
 }
 impl Default for Rules {
     fn default() -> Self {
@@ -204,7 +213,7 @@ impl Default for Rules {
             long_reach: 0.8,
             rare_cost: 0.0,
             nonword: 2.0,
-            far_reach: 22.0,
+            far_reach: 28.0,
             look_need: 0.7,
             look_slack: 0.0,
             comma_margin: 0.0,
@@ -217,6 +226,10 @@ impl Default for Rules {
             choose_later: 1.0,
             choose_new: 2.0,
             phrase_floor: 0.3,
+            recover: 1.0,
+            recover_mid: 1.5,
+            recover_short: 1.0,
+            recover_plain: 4.0,
         }
     }
 }
@@ -322,26 +335,115 @@ fn ending(a: &str, b: &str) -> bool {
 
 /// Words that take `-то`, `-либо` and `-нибудь`.
 const INDEFINITE: &[&str] = &[
-    "кто", "кого", "кому", "кем", "ком", "что", "чего", "чему", "чем", "где", "куда", "откуда", "когда", "как", "какой",
-    "какая", "какое", "какие", "какого", "какому", "каким", "каком", "какую", "какой", "каких", "какими", "чей", "чья",
-    "чьё", "чье", "чьи", "чьего", "чьей", "почему", "зачем", "сколько", "отчего",
+    "кто",
+    "кого",
+    "кому",
+    "кем",
+    "ком",
+    "что",
+    "чего",
+    "чему",
+    "чем",
+    "где",
+    "куда",
+    "откуда",
+    "когда",
+    "как",
+    "какой",
+    "какая",
+    "какое",
+    "какие",
+    "какого",
+    "какому",
+    "каким",
+    "каком",
+    "какую",
+    "какой",
+    "каких",
+    "какими",
+    "чей",
+    "чья",
+    "чьё",
+    "чье",
+    "чьи",
+    "чьего",
+    "чьей",
+    "почему",
+    "зачем",
+    "сколько",
+    "отчего",
 ];
 /// Words that take `-ка`.
 const URGING: &[&str] = &[
-    "ну", "давай", "давайте", "смотри", "посмотри", "подожди", "погоди", "дай", "скажи", "глянь", "слушай", "иди", "покажи",
+    "ну",
+    "давай",
+    "давайте",
+    "смотри",
+    "посмотри",
+    "подожди",
+    "погоди",
+    "дай",
+    "скажи",
+    "глянь",
+    "слушай",
+    "иди",
+    "покажи",
 ];
 
 /// After `по` these are one word with it, unless a noun they agree with follows: `по-моему`,
 /// but `по моему мнению`.
 const PO_AGREEING: &[&str] = &[
-    "моему", "твоему", "нашему", "вашему", "своему", "ихнему", "другому", "новому", "старому", "прежнему", "настоящему",
-    "хорошему", "плохому", "разному", "любому", "всякому", "умному", "крупному", "быстрому", "тихому",
+    "моему",
+    "твоему",
+    "нашему",
+    "вашему",
+    "своему",
+    "ихнему",
+    "другому",
+    "новому",
+    "старому",
+    "прежнему",
+    "настоящему",
+    "хорошему",
+    "плохому",
+    "разному",
+    "любому",
+    "всякому",
+    "умному",
+    "крупному",
+    "быстрому",
+    "тихому",
 ];
 /// After `по` these are always one word with it.
 const PO_ALWAYS: &[&str] = &[
-    "русски", "английски", "украински", "белорусски", "немецки", "французски", "испански", "итальянски", "польски",
-    "китайски", "японски", "корейски", "турецки", "арабски", "казахски", "татарски", "братски", "человечески", "пацански",
-    "дружески", "мужски", "женски", "детски", "свойски", "царски", "зверски", "свински", "дурацки",
+    "русски",
+    "английски",
+    "украински",
+    "белорусски",
+    "немецки",
+    "французски",
+    "испански",
+    "итальянски",
+    "польски",
+    "китайски",
+    "японски",
+    "корейски",
+    "турецки",
+    "арабски",
+    "казахски",
+    "татарски",
+    "братски",
+    "человечески",
+    "пацански",
+    "дружески",
+    "мужски",
+    "женски",
+    "детски",
+    "свойски",
+    "царски",
+    "зверски",
+    "свински",
+    "дурацки",
 ];
 
 /// Two words that are one with a hyphen: `из за`, `кое что`, `кто то`. Returns how far back the first
@@ -357,13 +459,31 @@ fn hyphen<'a>(before: &'a str, word: &str, closed: bool) -> Option<(usize, &'a s
     let f = fold(first);
     let pair = match f.as_str() {
         "из" => matches!(word, "за" | "под"),
-        "кое" => matches!(word, "что" | "кто" | "как" | "где" | "чего" | "какие" | "какой" | "кого" | "кому" | "куда" | "какая" | "каких"),
+        "кое" => matches!(
+            word,
+            "что"
+                | "кто"
+                | "как"
+                | "где"
+                | "чего"
+                | "какие"
+                | "какой"
+                | "кого"
+                | "кому"
+                | "куда"
+                | "какая"
+                | "каких"
+        ),
         "по" => PO_ALWAYS.contains(&word) || closed && PO_AGREEING.contains(&word),
         "во" => matches!(word, "первых" | "вторых" | "третьих" | "четвёртых" | "четвертых" | "пятых"),
-        "всё" | "все" | "так" | "опять" | "довольно" | "наконец" | "верно" => word == "таки",
+        "всё" | "все" | "так" | "опять" | "довольно" | "наконец" | "верно" => {
+            word == "таки"
+        }
         w if URGING.contains(&w) => word == "ка",
         // `если что то звони`: most often `если что` and a `то` of its own; left as typed.
-        "что" if word == "то" && fold(before[..at].trim_end().rsplit([' ', '\n']).next().unwrap_or("")) == "если" => false,
+        "что" if word == "то" && fold(before[..at].trim_end().rsplit([' ', '\n']).next().unwrap_or("")) == "если" => {
+            false
+        }
         w if INDEFINITE.contains(&w) => matches!(word, "то" | "либо" | "нибудь" | "нибуть"),
         _ => false,
     };
@@ -372,7 +492,10 @@ fn hyphen<'a>(before: &'a str, word: &str, closed: bool) -> Option<(usize, &'a s
     let lead = before[..at].trim_end();
     let opens = lead.is_empty()
         || lead.ends_with(['.', ',', '!', '?', ':', ';', '…', '(', '\n'])
-        || matches!(fold(lead.rsplit([' ', '\n']).next().unwrap_or("")).as_str(), "а" | "и" | "ну" | "но" | "вот" | "так");
+        || matches!(
+            fold(lead.rsplit([' ', '\n']).next().unwrap_or("")).as_str(),
+            "а" | "и" | "ну" | "но" | "вот" | "так"
+        );
     let ask = word == "то" && matches!(f.as_str(), "что" | "чем" | "чему" | "как" | "когда") || f == "во" && !opens;
     pair.then(|| (first.chars().count() + 1, first, ask))
 }
@@ -388,10 +511,50 @@ fn among_russian(before: &str) -> bool {
 
 /// A word after these is somebody's name.
 const CALLED: &[&str] = &[
-    "зовут", "звали", "звать", "зовите", "дядя", "дяди", "дяде", "дядю", "дядей", "тетя", "тети", "тете", "тетю", "тетей",
-    "баба", "бабы", "бабе", "бабу", "дед", "деда", "деду", "сестра", "сестры", "сестре", "сестру", "брат", "брата",
-    "брату", "братом", "подруга", "подруги", "подруге", "подругу", "подругой", "госпожа", "господин", "девушку", "сына",
-    "дочку", "дочь", "мужа", "жену", "внучка", "внук",
+    "зовут",
+    "звали",
+    "звать",
+    "зовите",
+    "дядя",
+    "дяди",
+    "дяде",
+    "дядю",
+    "дядей",
+    "тетя",
+    "тети",
+    "тете",
+    "тетю",
+    "тетей",
+    "баба",
+    "бабы",
+    "бабе",
+    "бабу",
+    "дед",
+    "деда",
+    "деду",
+    "сестра",
+    "сестры",
+    "сестре",
+    "сестру",
+    "брат",
+    "брата",
+    "брату",
+    "братом",
+    "подруга",
+    "подруги",
+    "подруге",
+    "подругу",
+    "подругой",
+    "госпожа",
+    "господин",
+    "девушку",
+    "сына",
+    "дочку",
+    "дочь",
+    "мужа",
+    "жену",
+    "внучка",
+    "внук",
 ];
 
 /// Mean log-probability of a letter above which a word nobody knows reads like a name.
@@ -499,7 +662,13 @@ impl Engine {
             self.cached.push(cache);
             let cache = &self.cached[self.cached.len() - 1];
             let z = cache.z;
-            return Place { unk: cache.head[UNK as usize] - z, h: cache.whole.clone(), head: cache.head.clone(), z, prev };
+            return Place {
+                unk: cache.head[UNK as usize] - z,
+                h: cache.whole.clone(),
+                head: cache.head.clone(),
+                z,
+                prev,
+            };
         }
         let whole = std::sync::Arc::new(self.lm.whole(&h));
         let mut head = self.lm.head(&whole, HEAD);
@@ -679,7 +848,12 @@ impl Engine {
         {
             let start = o.capitals && self.sentence_start(f);
             let shch = if start || case_of(word) == Case::Title { "Ща" } else { "ща" };
-            return Some(Fix { back: 0, text: format!("{lead}{shch}{tail}"), kind: Kind::Layout, layout: Some(Lang::Ru) });
+            return Some(Fix {
+                back: 0,
+                text: format!("{lead}{shch}{tail}"),
+                kind: Kind::Layout,
+                layout: Some(Lang::Ru),
+            });
         }
         if o.layout
             && o.mixed_layout
@@ -734,11 +908,11 @@ impl Engine {
             && let Some(fix) = self.wrong_layout(f, place, chunk, word, me, o).or_else(|| {
                 // Comma and period can be letters on the other keyboard. Prefer the complete
                 // word, then retry with literal punctuation only if that reading failed.
-                let bare = chunk.trim_end_matches([',', '.', '!', '?', '…']);
+                let bare = chunk.trim_end_matches([',', '.', '!', '?', ':', ';', '…']);
                 // In `fh,ep.` the typed thing is `fh,ep`, not the `ep` after the comma.
                 let all = fold(bare.trim_matches(|c: char| !c.is_alphanumeric()));
                 if bare.len() == chunk.len()
-                    || all.chars().filter(|c| c.is_alphabetic()).count() < 4
+                    || all.chars().filter(|c| c.is_alphabetic()).count() < 3
                     || self.known(me, &all)
                 {
                     return None;
@@ -749,13 +923,35 @@ impl Engine {
             })
             && self.safe_automatic_text(&fix.text)
         {
+            // A common misspelling can itself be known to the language model.
+            // Check the spelling of that reading without allowing a second layout flip.
+            if fix.back == 0
+                && o.typos
+                && let Some(lang) = fix.layout
+            {
+                let (a, w, b) = core(&fix.text);
+                if (!self.known(me, &fold(w)) || self.vocab.forced(&fold(w)).is_some())
+                    && let Some(t) = self.respell(f, w, lang, me, o)
+                {
+                    return Some(Fix { text: format!("{a}{t}{b}"), ..fix });
+                }
+            }
+            return Some(fix);
+        }
+        if o.layout
+            && o.typos
+            && !common
+            && o.boldness >= 0.1
+            && let Some(fix) = self.layout_slip(f, chunk, me, o)
+        {
             return Some(fix);
         }
         let lang = word_lang(word)?;
         if o.typos
             && o.hyphens
             && lead.is_empty()
-            && let Some((back, joined, ask)) = hyphen(f.before, &folded, tail.starts_with([',', '.', '!', '?', '…', ')']))
+            && let Some((back, joined, ask)) =
+                hyphen(f.before, &folded, tail.starts_with([',', '.', '!', '?', '…', ')']))
             && (!ask || self.hyphen_likely(f, joined, &folded, me))
         {
             let word = if folded == "нибуть" { "нибудь" } else { word };
@@ -802,20 +998,96 @@ impl Engine {
             && let Some((tokens, place)) = &context
         {
             let named = shape == Case::Title && !starts;
-            let found = self.better(tokens, place, &folded, lang, named, me, o, None);
-            if let Some((w, k)) = self.chosen(tokens, place, &folded, lang, named, found, me, o) {
+            let protected = recovery::technical(&folded);
+            // A misspelt stem with a known right form: `щастье`, `сдесь`, `seperate`.
+            let family = (!protected && !named && shape != Case::Upper && clean_lead && o.typos && o.boldness >= 0.2)
+                .then(|| self.stem(&folded, lang, me))
+                .flatten();
+            let chosen = if let Some(w) = family {
+                Some((w, Kind::Typo))
+            } else if protected {
+                None
+            } else {
+                let found = self.better(tokens, place, &folded, lang, named, me, o, None);
+                self.chosen(tokens, place, &folded, lang, named, found, me, o)
+            };
+            let review = chosen.as_ref().is_none_or(|(w, k)| {
+                *k == Kind::Typo
+                    && !w.contains(' ')
+                    && self.lists.own(w).is_none()
+                    && self.vocab.id(w).is_some_and(|id| {
+                        self.vocab.log_count(id) < 7.
+                            || n >= 9
+                                && w.chars().count() < n
+                                && self.vocab.forced(&folded).is_none()
+                                && self.lists.meant(&folded).is_none()
+                                && me.habits.swap(&folded).is_none()
+                    })
+                    && !crate::lists::one_slip(&folded.chars().collect::<Vec<_>>(), &w.chars().collect::<Vec<_>>())
+            });
+            let chosen = if review
+                && !protected
+                && !named
+                && shape != Case::Upper
+                && clean_lead
+                && o.typos
+                && o.boldness >= 0.1
+                && (5..=32).contains(&n)
+                && !self.known(me, &folded)
+                && !self.settled_word(&folded, me)
+                && self.vocab.habit(&folded).is_none()
+            {
+                self.recover(place, &folded, lang, me, o, chosen.as_ref().map(|x| x.0.as_str()))
+                    .map(|w| (w, Kind::Typo))
+                    .or(chosen)
+            } else {
+                chosen
+            };
+            if let Some((mut w, k)) = chosen {
+                if k == Kind::Typo
+                    && o.typos
+                    && !named
+                    && let Some(normal) =
+                        recovery::normalize(&w).map(str::to_owned).or_else(|| self.spelling_family(&w, lang))
+                    && !me.knows(&folded)
+                    && !me.habits.doubts(&folded)
+                    && me.habits.swap(&folded).is_none()
+                    && self.lists.own(&folded).is_none()
+                    && self.lists.meant(&folded).is_none()
+                    && !me.knows(&w)
+                    && !me.habits.doubts(&w)
+                    && self.lists.own(&w).is_none()
+                    && self.safe_automatic_text(&normal)
+                {
+                    w = normal;
+                }
                 // `wsl`, `wgpu`: a short name of something nobody's list has, not a slip in `SSL`.
                 let acronym_of = |w: &str| self.vocab.id(w).is_some_and(|id| self.vocab.flag(id) == ALL_CAPS);
                 let unknown = !self.vocab.is_valid(&folded) && !self.known(me, &folded);
                 // `привет как fltfkf`: in a Russian line a Latin jumble is no English word typed
                 // with slips; only one slip is believed there.
-                let russian_before = f.before.trim_end().rsplit(char::is_whitespace).next().is_some_and(|x| {
-                    x.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
-                });
+                let russian_before = f
+                    .before
+                    .trim_end()
+                    .rsplit(char::is_whitespace)
+                    .next()
+                    .is_some_and(|x| x.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')));
                 let far = !crate::lists::one_slip(&folded.chars().collect::<Vec<_>>(), &w.chars().collect::<Vec<_>>());
                 let jumble = lang == Lang::En && unknown && russian_before && far;
                 let rude = unknown && self.rude_for_a_name(&folded, &w, shape, starts && o.capitals);
-                if !jumble && !rude && !(lang == Lang::En && shape == Case::Lower && n <= 5 && unknown && acronym_of(&w)) {
+                // Don't silently reverse a productive negative into its positive form.
+                let stripped = unknown
+                    && n >= 7
+                    && k == Kind::Typo
+                    && folded.strip_prefix(if lang == Lang::En { "un" } else { "не" }).is_some_and(|stem| {
+                        stem == w || lang == Lang::Ru && n >= 10 && w.strip_prefix("об") == Some(stem)
+                    })
+                    && !self.settled_word(&folded, me);
+                if !stripped
+                    && !jumble
+                    && !rude
+                    && !(lang == Lang::En && shape == Case::Lower && n <= 5 && unknown && acronym_of(&w))
+                {
                     out = self.dress(&w, shape, o);
                     kind = Some(k);
                 }
@@ -882,7 +1154,8 @@ impl Engine {
         }
         let two = c[0].is_uppercase() && c[1].is_uppercase() && c[2..].iter().all(|c| c.is_lowercase());
         let inverted = c[0].is_lowercase() && c[1..].iter().all(|c| c.is_uppercase());
-        two && !(c.len() == 3 && c[2] == 's') || inverted && c.len() >= 4
+        // `СПб`, `PCs`: short for something, unlike `ПРо`.
+        two && !(c.len() == 3 && (c[2] == 's' || folded == "спб")) || inverted && c.len() >= 4
     }
 
     fn dress(&self, w: &str, shape: Case, o: &Options) -> String {
@@ -910,9 +1183,8 @@ impl Engine {
         // the program puts the capital itself, only a long word with another first letter is doubted.
         let named = shape == Case::Title && (first || self.vocab.spelling(typed) / n as f32 > NAME_LIKE)
             || starts && n >= 7 && first;
-        let rude = |w: &str| {
-            crate::style::sensitive(w) || self.vocab.id(w).is_some_and(|id| self.vocab.restricted_id(id))
-        };
+        let rude =
+            |w: &str| crate::style::sensitive(w) || self.vocab.id(w).is_some_and(|id| self.vocab.restricted_id(id));
         // Someone who already types a rude word means one.
         named && !crate::style::sensitive(typed) && w.split([' ', '-']).any(rude)
     }
@@ -1271,6 +1543,54 @@ impl Engine {
             return None;
         }
         let first_ru = is_ru(word.chars().next()?);
+        // One foreign glyph can be a visually identical letter or a layout slip.
+        // Check both readings before applying the frequency threshold. A rare
+        // valid alternative is still a reason not to guess between two words.
+        let ru_count = word.chars().filter(|&c| is_ru(c)).count();
+        let n = word.chars().count();
+        if n >= 5 && ru_count.min(n - ru_count) == 1 {
+            let ru = ru_count > 1;
+            let (src, dst) =
+                if ru { ("aceopxykmtb", "асеорхукмтв") } else { ("асеорхукмтв", "aceopxykmtb") };
+            let visual: String = word
+                .chars()
+                .map(|c| {
+                    let lower = c.to_lowercase().next().unwrap_or(c);
+                    src.chars()
+                        .position(|a| a == lower)
+                        .and_then(|i| dst.chars().nth(i))
+                        .map(|x| if c.is_uppercase() { x.to_uppercase().next().unwrap_or(x) } else { x })
+                        .unwrap_or(c)
+                })
+                .collect();
+            let physical = if ru { keys::to_ru(word) } else { keys::to_en(word) };
+            let lang = if ru { Lang::Ru } else { Lang::En };
+            let mut found = None;
+            for text in [&visual, &physical] {
+                let w = fold(text);
+                if !text.chars().all(char::is_alphabetic) || word_lang(text) != Some(lang) || !self.vocab.is_valid(&w) {
+                    continue;
+                }
+                let Some(id) = self.vocab.id(&w) else { continue };
+                if self.vocab.flag(id) != 0 || self.vocab.restricted_id(id) || self.vocab.habit(&w).is_some() {
+                    return None;
+                }
+                if found.is_some_and(|old| old != text) {
+                    return None;
+                }
+                found = Some(text);
+            }
+            let text = found?;
+            let min_count = if o.boldness < 0.1 {
+                8.5
+            } else if n == 5 {
+                5.5
+            } else {
+                4.0
+            };
+            let id = self.vocab.id(&fold(text))?;
+            return (self.vocab.log_count(id) >= min_count).then(|| (text.clone(), None));
+        }
         let cut = word.find(|c| is_ru(c) != first_ru)?;
         let (a, b) = word.split_at(cut);
         if a.chars().count().min(b.chars().count()) < 2 || b.chars().any(|c| is_ru(c) == first_ru) {
@@ -1303,6 +1623,123 @@ impl Engine {
     }
 
     /// `ghbdtn` -> `привет`, together with a short word before it that went the same way.
+    // Reuse exactly the normal typo search, including its confidence, dictionary
+    // and feedback checks. Only one spelling pass; never expand shortcuts here.
+    fn respell(&mut self, f: &Field, word: &str, lang: Lang, me: &Personal, o: &Options) -> Option<String> {
+        let shape = case_of(word);
+        let base = fold(word);
+        if word_lang(word) != Some(lang)
+            || shape == Case::Mixed
+            || !word.chars().all(char::is_alphabetic)
+            || self.lists.own(&base).is_some()
+            || self.lists.meant(&base).is_some()
+            || me.knows(&base)
+            || me.habits.doubts(&base)
+        {
+            return None;
+        }
+        let options = Options {
+            layout: false,
+            split: false,
+            capitals: false,
+            names: false,
+            hyphens: false,
+            common_short: false,
+            ..o.clone()
+        };
+        let result = self.correct(f, &word.to_lowercase(), me, &options)?;
+        if result.back != 0
+            || result.kind != Kind::Typo
+            || word_lang(&result.text) != Some(lang)
+            || !result.text.chars().all(char::is_alphabetic)
+            || !self.safe_automatic_text(&result.text)
+        {
+            return None;
+        }
+        let mut text = match shape {
+            Case::Upper => result.text.to_uppercase(),
+            Case::Title => title(&result.text),
+            _ => result.text,
+        };
+        if o.capitals && shape == Case::Lower && self.sentence_start(f) {
+            text = title(&text)
+        }
+        Some(text)
+    }
+
+    fn layout_slip(&mut self, f: &Field, chunk: &str, me: &Personal, o: &Options) -> Option<Fix> {
+        let body = chunk.trim_start_matches(['«', '“', '"', '(']);
+        let raw = body.trim_end_matches(['.', ',', '!', '?', ':', ';', '…', '»', '”', '"', ')']);
+        let n = raw.chars().count();
+        if !(3..=32).contains(&n) || case_of(raw) == Case::Mixed || n <= 5 && case_of(raw) == Case::Upper {
+            return None;
+        }
+        let ru = raw.chars().all(is_ru);
+        if !ru
+            && (!raw.chars().any(is_en) || !raw.chars().all(|c| is_en(c) || matches!(c, ',' | ';' | '[' | ']' | '\'')))
+        {
+            return None;
+        }
+        let source = fold(raw);
+        if self.known(me, &source)
+            || recovery::technical(&source)
+            || self.vocab.id(&source).is_some_and(|id| self.vocab.log_count(id) >= 7.0)
+            || self.vocab.forced(&source).is_some()
+            || self.vocab.habit(&source).is_some()
+            || self.lists.meant(&source).is_some()
+            || me.habits.doubts(&source)
+            || me.habits.swap(&source).is_some()
+        {
+            return None;
+        }
+        let (alt, lang) = if ru { (keys::to_en(raw), Lang::En) } else { (keys::to_ru(raw), Lang::Ru) };
+        if !alt.chars().all(char::is_alphabetic) {
+            return None;
+        }
+        let mapped = fold(&alt);
+        let near = f.before.split_whitespace().next_back().is_some_and(|s| word_lang(core(s).1) == Some(lang));
+        let gain = self.vocab.spelling(&mapped) - self.vocab.spelling(&source);
+        let needed = if n <= 4 { 3.0 } else { 1.5 } - if near { 2.0 } else { 0.0 };
+        if gain < needed {
+            return None;
+        }
+        let text = self.respell(f, &alt, lang, me, o)?;
+        let target = fold(&text);
+        // Layout changes affect subsequent input too. When too little of the
+        // mapped word survives, leave it to the same-language typo search.
+        let distance = recovery::layout_distance(&mapped, &target);
+        if distance > (n / 3).clamp(1, 4) {
+            return None;
+        }
+        // A one-key repair in the current language normally beats changing two
+        // things at once (e.g. legth → length, not дупер → супер). Compare
+        // only plausible short forms; avoid doubling the long-word search.
+        let count = self.vocab.id(&target).map_or(0., |i| self.vocab.log_count(i));
+        if !near
+            && n <= 9
+            && raw.chars().all(char::is_alphabetic)
+            && let Some(local) = self.respell(f, raw, if ru { Lang::Ru } else { Lang::En }, me, o)
+        {
+            let local = fold(&local);
+            let edits = recovery::layout_distance(&source, &local);
+            let local_count = self.vocab.id(&local).map_or(0., |i| self.vocab.log_count(i));
+            // Two changes in a four- or five-letter word can fabricate a very
+            // frequent unrelated word. Don't let it veto a one-key repair.
+            if edits == 1 || edits == 2 && n >= 6 && distance >= 2 && local_count >= count + 0.75 {
+                return None;
+            }
+        }
+        if n <= 5
+            && (count < if n == 3 { 11. } else { 8. }
+                || !crate::lists::one_slip(&mapped.chars().collect::<Vec<_>>(), &target.chars().collect::<Vec<_>>()))
+        {
+            return None;
+        }
+        let lead = &chunk[..chunk.len() - body.len()];
+        let tail = &body[raw.len()..];
+        Some(Fix { back: 0, text: format!("{lead}{text}{tail}"), kind: Kind::Layout, layout: Some(lang) })
+    }
+
     fn wrong_layout(
         &mut self,
         f: &Field,
@@ -1316,7 +1753,13 @@ impl Engine {
         if ru && chunk.chars().any(is_en) || !chunk.chars().any(char::is_alphabetic) {
             return None;
         }
-        let other = if ru { keys::to_en(chunk) } else { keys::to_ru(chunk) };
+        // Do not remap literal sentence punctuation. On QWERTY comma and
+        // period may still encode б and ю, so the caller retries those.
+        let bare = chunk.trim_end_matches(|c| {
+            matches!(c, '!' | '?' | ':' | '…' | '»' | '”' | ')' | '"') || ru && matches!(c, '.' | ',' | ';')
+        });
+        let mut other = if ru { keys::to_en(bare) } else { keys::to_ru(bare) };
+        other.push_str(&chunk[bare.len()..]);
         let (_, alt, _) = core(&other);
         let lang = word_lang(alt)?;
         if (lang == Lang::Ru) == ru || case_of(alt) == Case::Mixed {
@@ -1324,25 +1767,24 @@ impl Engine {
         }
         // `fh,ep`: the comma hides a letter, so the typed thing is all of it, not the `ep` after the comma.
         let letters_before = core(chunk).0.chars().any(char::is_alphanumeric);
-        let typed_f = if letters_before {
-            fold(chunk.trim_matches(|c: char| !c.is_alphanumeric()))
-        } else {
-            fold(word)
-        };
+        let typed_f =
+            if letters_before { fold(chunk.trim_matches(|c: char| !c.is_alphanumeric())) } else { fold(word) };
         let alt_f = fold(alt);
         let n = alt_f.chars().count();
         // A Russian word that people do write: `ща`, `уж`.
         let solid = ru
-            && (self.vocab.is_valid(&typed_f) || self.vocab.id(&typed_f).is_some_and(|id| self.vocab.log_count(id) >= 8.5));
+            && (self.vocab.is_valid(&typed_f)
+                || self.vocab.id(&typed_f).is_some_and(|id| self.vocab.log_count(id) >= 8.5));
         // Its letters on the `[ ] ; ' , .` keys would turn into signs: `уж` is no `e;`.
         let letters = |s: &str| s.chars().filter(|&c| c.is_alphabetic() || is_apostrophe(c)).count();
-        if solid && letters(&other) < chunk.chars().filter(|c| c.is_alphabetic()).count() {
+        if ru && letters(&other) < chunk.chars().filter(|c| c.is_alphabetic()).count() {
             return None;
         }
         // `nt,z`: letters before the comma mean the typed thing is no word, whatever `z` alone is.
         let whole = word_lang(word).is_some() && !letters_before;
         let before = f.before.trim_end().rsplit([' ', '\n']).next().unwrap_or("");
-        let near = before.chars().any(char::is_alphabetic) && before.chars().filter(|c| c.is_alphabetic()).all(|c| is_ru(c) == !ru);
+        let near = before.chars().any(char::is_alphabetic)
+            && before.chars().filter(|c| c.is_alphabetic()).all(|c| is_ru(c) == !ru);
         // Chat words like `ща` are in no dictionary, but frequent; next to a word of their language
         // they are taken.
         let chat = near && self.vocab.id(&alt_f).is_some_and(|id| self.vocab.log_count(id) >= 8.5);
@@ -1386,6 +1828,20 @@ impl Engine {
         if alt_lp - typed_lp < self.rules.layout_cost + short + base - 2.0 * o.boldness {
             return None;
         }
+        // A layout match may be an obscure inflection. A familiar one-key
+        // correction outranks it unless the previous word backs the switch.
+        if o.typos
+            && whole
+            && !near
+            && (5..=9).contains(&n)
+            && !self.known(me, &typed_f)
+            && self.vocab.id(&alt_f).is_none_or(|i| self.vocab.log_count(i) < 6.0)
+            && let Some(local) = self.respell(f, word, if ru { Lang::Ru } else { Lang::En }, me, o)
+            && self.vocab.id(&fold(&local)).is_some_and(|i| self.vocab.log_count(i) >= 8.0)
+            && recovery::layout_distance(&typed_f, &fold(&local)) == 1
+        {
+            return None;
+        }
         let mut text = other.clone();
         let mut back = 0;
         // A one or two letter word just before was too short to judge; now it is clear.
@@ -1409,7 +1865,9 @@ impl Engine {
                 let count = |w: &str| self.vocab.id(&fold(w)).map_or(0.0, |i| self.vocab.log_count(i));
                 // A frequent word of its own counts too when it began the message: `of слово`.
                 let first = b[..b.len() - w.len()].trim().is_empty();
-                if (count(&x) > 10.0 || first && n >= 3 && count(&x) > 8.5) && (len == 1 || count(w) < 10.0 || first && n >= 3) {
+                if (count(&x) > 10.0 || first && n >= 3 && count(&x) > 8.5)
+                    && (len == 1 || count(w) < 10.0 || first && n >= 3)
+                {
                     back = len + 1;
                     text = format!("{x} {text}");
                 }
@@ -1727,7 +2185,7 @@ impl Engine {
                 let Some(part) = draft(&wanted, &typed) else { return };
                 me.habits.slipped(&part, &typed);
                 self.slips.suit(&me.habits);
-                        self.searches.clear();
+                self.searches.clear();
                 // The whole word was there, only wrong.
                 if typed.chars().count() >= 4 && part == wanted {
                     me.habits.add_swap(typed, wanted);
@@ -1741,7 +2199,7 @@ impl Engine {
                 if word_lang(&typed) == word_lang(&wanted) && !self.vocab.is_valid(&typed) && near(&typed, &wanted) {
                     me.habits.slipped(&wanted, &typed);
                     self.slips.suit(&me.habits);
-                        self.searches.clear();
+                    self.searches.clear();
                 }
             }
         }

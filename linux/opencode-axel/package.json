@@ -1,0 +1,6 @@
+{
+  "name": "axel-keys-opencode-local",
+  "private": true,
+  "type": "module",
+  "exports": { "./tui": "./tui.tsx" }
+}

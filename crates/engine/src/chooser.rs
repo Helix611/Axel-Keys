@@ -181,8 +181,9 @@ impl Engine {
     }
 
     /// Whether the person or a list has already settled what this word is.
-    fn settled_word(&self, typed: &str, me: &Personal) -> bool {
-        me.knows(typed)
+    pub(super) fn settled_word(&self, typed: &str, me: &Personal) -> bool {
+        super::recovery::technical(typed)
+            || me.knows(typed)
             || me.habits.swap(typed).is_some()
             || me.habits.doubts(typed)
             || self.lists.own(typed).is_some()
@@ -279,13 +280,16 @@ impl Engine {
         }
         let margin = self.rules.choose_later + 2.0 * (0.25 - o.boldness) + if named { 0.5 } else { 0.0 };
         let word = self.pick(&choices, &shown, margin)?;
-        if word == shown {
+        // `неправославный` says the opposite of `православный`.
+        let opposite = typed.chars().count() >= 7 && typed.strip_prefix("не") == Some(word);
+        if word == shown || opposite {
             return None;
         }
-        if word == typed {
-            return Some(last.typed.to_string());
-        }
         let starts = o.capitals && self.sentence_start(f);
+        if word == typed {
+            let lower = case_of(last.typed) == Case::Lower;
+            return Some(if starts && lower { title(last.typed) } else { last.typed.to_string() });
+        }
         if !self.known(me, &typed) && self.rude_for_a_name(&typed, word, case_of(last.typed), starts) {
             return None;
         }

@@ -330,6 +330,62 @@ fn settled(typed: &str, shown: &str) -> bool {
             || past(typed).is_some_and(|(forms, _)| forms.iter().any(|f| f == shown)))
 }
 
+/// `надо учится` -> `учиться`, `мне нравиться` -> `нравится`: only where the word right before
+/// leaves no choice. `может`, `стоит`, `надеюсь` and `начало` do leave one: `может получится`.
+fn reflexive(before: &str, w: &str) -> Option<String> {
+    let clause = before.trim_end_matches([' ', '\t']).rsplit(['.', ',', '!', '?', ':', ';', '\n', '—']).next()?;
+    let mut head = clause.split_whitespace().rev().map(fold).filter(|x| x != "не").take(5).collect::<Vec<_>>();
+    if head.is_empty() {
+        return None;
+    }
+    let open = |x: &String| {
+        matches!(
+            x.as_str(),
+            "что" | "кто" | "где" | "как" | "когда" | "куда" | "кому" | "чего" | "сколько" | "какой" | "какая" | "какие" | "если" | "все" | "всё"
+        )
+    };
+    let governs = |x: &String| {
+        matches!(
+            x.as_str(),
+            "хочу" | "хочет" | "хотим" | "хочешь" | "хотят" | "хотите" | "хотел" | "хотела" | "хотели" | "хотелось" | "хочется"
+                | "надо" | "нужно" | "нельзя" | "можно" | "должен" | "должна" | "должны" | "должно" | "решил" | "решила" | "решили"
+                | "буду" | "будем" | "будут" | "будет" | "будешь" | "будете" | "могу" | "можем" | "могут" | "мог" | "могла" | "могли"
+                | "стал" | "стала" | "стали" | "начал" | "начала" | "начали" | "перестал" | "перестала" | "перестали"
+                | "пытался" | "пыталась" | "пытались" | "собираюсь" | "собирается" | "придется" | "придётся" | "пришлось"
+        )
+    };
+    if governs(&head[0]) {
+        // `все что нужно находится там`: a clause of its own that ends here.
+        if head[1..].iter().any(open) {
+            return None;
+        }
+        if let Some(stem) = w.strip_suffix("тся") {
+            return Some(format!("{stem}ться"));
+        }
+        let stem = w.strip_suffix("цца").or_else(|| w.strip_suffix("ца"))?;
+        return stem.ends_with(['и', 'а', 'я', 'е', 'у']).then(|| format!("{stem}ться"));
+    }
+    let modal = |x: &String| governs(x) || matches!(x.as_str(), "может" | "можешь" | "можете" | "стало" | "начало" | "должно" | "чтобы" | "чтоб");
+    if head.iter().any(modal) {
+        return None;
+    }
+    // Things do not want anything: `оно становиться` is no infinitive.
+    if matches!(head[0].as_str(), "оно" | "который" | "которая" | "которое") {
+        return w.strip_suffix("ться").filter(|s| s.ends_with(['и', 'е'])).map(|s| format!("{s}тся"));
+    }
+    while head.len() > 1 && matches!(head[0].as_str(), "так" | "очень" | "тоже" | "уже" | "больше" | "это" | "всегда") {
+        head.remove(0);
+    }
+    if matches!(head[0].as_str(), "мне" | "ему" | "ей" | "нам" | "тебе" | "им" | "вам") {
+        return match w {
+            "нравиться" | "нравица" | "нравицца" => Some("нравится".into()),
+            "сница" => Some("снится".into()),
+            _ => None,
+        };
+    }
+    None
+}
+
 impl Engine {
     /// Everything that should change now that `chunk` is finished: the word itself and, if the
     /// new word settles something, what stands before it. `last` is the word before this one.
@@ -342,11 +398,52 @@ impl Engine {
         o: &Options,
     ) -> Option<Fix> {
         let (lead, word, end) = core(chunk);
+        // A sign key inside a Russian word typed with a slip of the layout: `gри;ок` is no word.
+        if o.layout
+            && o.mixed_layout
+            && chunk.contains([',', ';'])
+            && (5..=34).contains(&chunk.chars().count())
+            && chunk.chars().any(is_ru)
+            && chunk.chars().any(is_en)
+            && chunk.chars().all(|c| is_ru(c) || is_en(c) || matches!(c, ',' | ';'))
+            && matches!(case_of(chunk), Case::Lower | Case::Title)
+            && self.lists.own(&fold(chunk)).is_none()
+        {
+            let mut t = keys::to_ru(chunk);
+            let common = |id| self.vocab.log_count(id) >= 9.0 && self.vocab.flag(id) == 0;
+            if self.vocab.is_valid(&fold(&t)) && self.vocab.id(&fold(&t)).is_some_and(common) && self.safe_automatic_text(&t) {
+                if o.capitals && self.sentence_start(f) {
+                    t = title(&t);
+                }
+                return Some(Fix { back: 0, text: t, kind: Kind::Layout, layout: None });
+            }
+        }
+        let foreign = o.ukrainian && self.ukrainian(f.before, &fold(word));
+        if o.grammar && !foreign && lead.is_empty() && !is_junk_chunk(chunk) && matches!(case_of(word), Case::Lower | Case::Title) {
+            let w = fold(word);
+            if (w.ends_with("ся") || w.ends_with("ца") && !self.vocab.is_valid(&w))
+                && !self.settled_word(&w, me)
+                && !self.lists.keeps(&w, o.common_short)
+                && let Some(t) = reflexive(f.before, &w)
+                && self.vocab.is_valid(&t)
+                && !self.vocab.unfit(&t)
+                && self.safe_automatic_text(&t)
+            {
+                return Some(Fix { back: 0, text: format!("{}{end}", wear(case_of(word), t)), kind: Kind::Grammar, layout: None });
+            }
+        }
         let spelling = || {
             let folded = fold(word);
-            find(WORDS, &folded).filter(|_| self.lists.own(&folded).is_none())
+            // `купил театральную ложу`: the balcony, not the wrong verb.
+            let before = fold(f.before.split_whitespace().next_back().unwrap_or(""));
+            let balcony = folded == "ложу"
+                && (before.ends_with("ую")
+                    || before.ends_with("юю")
+                    || matches!(before.as_str(), "в" | "на" | "за" | "через" | "эту" | "ту" | "свою" | "мою" | "нашу" | "вашу"));
+            find(WORDS, &folded).filter(|_| self.lists.own(&folded).is_none() && !balcony)
         };
         if o.grammar
+            && !foreign
             && lead.is_empty()
             && case_of(word) != Case::Mixed
             && let Some(right) = spelling()
@@ -373,14 +470,22 @@ impl Engine {
         let mut now = fix.as_ref().map_or(chunk.to_string(), |x| x.text.clone());
         let field = |line: &str| format!("{above}{line}");
         // The rules below are Russian ones.
-        let foreign = o.ukrainian && self.ukrainian(f.before, &fold(word));
+        // A rule changed the word before: the next word is no reason to take that back.
+        let settled = last.is_some_and(|x| {
+            let (typed, shown) = (fold(x.typed), fold(x.shown));
+            let before = f.before.trim_end().strip_suffix(x.shown);
+            typed != shown
+                && (o.grammar && settled(&typed, &shown)
+                    || o.grammar && before.and_then(|b| reflexive(b, &typed)).is_some_and(|w| w == shown)
+                    || self.stem(&typed, Lang::Ru, me).is_some_and(|w| fold(&w) == shown))
+        });
 
         if o.second_look
             && o.typos
             && !foreign
             && let Some(last) = last
             && !self.lists.keeps(&fold(last.typed), o.common_short)
-            && !(o.grammar && settled(&fold(last.typed), &fold(last.shown)))
+            && !settled
             && let Some(at) = line.strip_suffix(' ').and_then(|l| l.strip_suffix(last.shown)).map(str::len)
             && !line[..at].ends_with(|c: char| c.is_alphanumeric() || c == '-')
             && let Some(next) = core(&now).1.split(' ').next()
@@ -425,7 +530,7 @@ impl Engine {
             && self.rules.choose_later < 50.0
             && let Some(last) = last
             && !self.lists.keeps(&fold(last.typed), o.common_short)
-            && !(o.grammar && settled(&fold(last.typed), &fold(last.shown)))
+            && !settled
             && let Some(rest) = line.strip_suffix(' ')
         {
             let at = rest.rfind(' ').map_or(0, |i| i + 1);
@@ -447,6 +552,20 @@ impl Engine {
                     kind = kind.or(Some(Kind::Typo));
                 }
             }
+        }
+        // `все равно` is clear only now that the second word is here.
+        if o.yo
+            && !foreign
+            && self.lists.own("все").is_none()
+            && !me.habits.doubts("все")
+            && core(&now).0.is_empty()
+            && core(&now).1 == "равно"
+            && let Some(rest) = line.strip_suffix(' ')
+            && matches!(rest.split_whitespace().next_back(), Some("все" | "Все"))
+        {
+            line.truncate(rest.len() - 'е'.len_utf8());
+            line.push_str("ё ");
+            kind = kind.or(Some(Kind::Yo));
         }
         let was = &f.before[from..];
         let same: usize = was.chars().zip(line.chars()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum();

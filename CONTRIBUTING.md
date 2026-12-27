@@ -50,7 +50,7 @@ python train/smoke_accuracy.py --bench target/tool/bench.exe --model model/compa
 
 Это всего 51 пример. Большие наборы текстов в репозиторий не входят, поэтому `strict.py`, `score.py`, `messages.py` и `versions.py` у вас не запустятся. Полные замеры автор делает сам, и решают именно они.
 
-**Модели и обучение.** Готовые модели лежат в `model` и `crates/engine/src`, скрипты обучения в `train`. Тексты для обучения и веса до сжатия не выложены: новую модель нужно учить на своих текстах.
+**Модели и обучение.** Готовые модели лежат в `model` и `crates/engine/src`, скрипты обучения в `train`. Веса до сжатия (`model.pt`) и словари лежат в [выпусках](https://github.com/axelsadovv/Axel-Keys/releases): с них можно продолжить обучение, `train/train.py --start model.pt`. Тексты для обучения нужны свои.
 
 **Установщик**
 
@@ -81,6 +81,6 @@ Only the author can change `main`. Everyone else offers changes in a **pull requ
 - Network access is for updates only. No `.exe` files, secrets or personal data in the repository.
 - Send only code you have the right to give, see "Helping the project" in [LICENSE](LICENSE). Do not release programs of your own from a fork.
 
-**Commands** are the same as in the Russian part above: tests, a short quality check, the setup. You need 64-bit Windows 10 or 11, Rust (stable, MSVC), Visual Studio Build Tools with C++ and Python 3.10+. The large test sets are not in the repository, so the author runs the full measurements, and those decide. The ready models and the training scripts are in the repository; the training texts and the weights before compression are not.
+**Commands** are the same as in the Russian part above: tests, a short quality check, the setup. You need 64-bit Windows 10 or 11, Rust (stable, MSVC), Visual Studio Build Tools with C++ and Python 3.10+. The large test sets are not in the repository, so the author runs the full measurements, and those decide. The ready models and the training scripts are in the repository; the weights before compression (`model.pt`) and the dictionaries are in the releases. The training texts are not published.
 
 Updates are signed with a key only the author has: a fork cannot send updates, and your own build will be replaced by the next official version.

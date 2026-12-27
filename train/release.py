@@ -1,17 +1,19 @@
-"""release.py <AxelKeysSetup.exe> <version> <latest.txt>: the note by which installed programs learn of a new
+"""release.py <AxelKeysSetup.exe> <version> <latest.txt>, and the same with AxelKeys-linux-amd64.tar.gz and
+latest-linux.txt for Linux: the note by which installed programs learn of a new
 version. It is signed with the key in .keys/update.pem, which exists only on the owner's computer; programs
 hold the public half and install nothing without a right signature. `release.py key` makes the key once.
 
 A mistake here reaches every copy at once, so nothing is written unless the setup carries that very version
 (a setup under a higher number would be installed again and again), the key is the one programs know and the
 note does not go back. A fourth argument, another address, is for tests on this computer and skips the checks."""
-import ctypes as C, hashlib, os, re, sys
+import ctypes as C, hashlib, os, re, sys, tarfile
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 KEY = os.path.join(ROOT, ".keys", "update.pem")
 UPDATER = os.path.join(ROOT, "crates", "app", "src", "update.rs")
-URL = "https://github.com/axelsadovv/Axel-Keys/releases/download/v{0}/AxelKeysSetup.exe"
+URL = "https://github.com/axelsadovv/Axel-Keys/releases/download/v{0}/"
+LINUX = "AxelKeys-linux-amd64.tar.gz"
 
 
 def numbers(version):
@@ -20,7 +22,9 @@ def numbers(version):
 
 
 def version_of(path):
-    """The version written in a program file."""
+    """The version written in a program file or in the Linux archive."""
+    if path.endswith(LINUX):
+        with tarfile.open(path) as t: return numbers(t.extractfile("AxelKeys/VERSION").read().decode().strip())
     v, path = C.WinDLL("version.dll"), os.path.abspath(path)
     n = v.GetFileVersionInfoSizeW(path, None)
     data, at, size = C.create_string_buffer(n or 1), C.c_void_p(), C.c_uint()
@@ -31,6 +35,7 @@ def version_of(path):
 
 
 def check(setup, size, version, public, note):
+    if setup.endswith(LINUX) != os.path.basename(note).startswith("latest-linux"): sys.exit("the file and the note are for different systems")
     if version_of(setup) != numbers(version):
         sys.exit(f"the setup is {'.'.join(map(str, version_of(setup)))}, not {version}")
     # The updater refuses a larger one (MOST).
@@ -57,7 +62,7 @@ def main():
     if len(sys.argv) > 4:
         url = sys.argv[4]
     else:
-        url = URL.format(version)
+        url = URL.format(version) + (LINUX if setup.endswith(LINUX) else "AxelKeysSetup.exe")
         check(setup, len(data), version, public, out)
     note = f"{version}\n{url}\n{len(data)}\n{hashlib.sha256(data).hexdigest()}\n"
     r, s = utils.decode_dss_signature(k.sign(note.encode(), ec.ECDSA(hashes.SHA256())))

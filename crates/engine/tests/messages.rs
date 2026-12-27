@@ -506,3 +506,45 @@ fn learned_slips_leave_correct_words_alone() {
         assert_eq!(&chat(&mut e, text, &o), was, "{text}");
     }
 }
+
+/// Badly mangled words, slips in the wrong layout and the spellings of 1.9, next to the words that
+/// must stay as they are.
+#[test]
+#[ignore = "requires the release language model"]
+fn mangled_words_and_layout_slips() {
+    let mut e = engine();
+    let o = Options::default();
+    for (typed, expected) in [
+        ("посоветуй диету для улшунения сна", "Посоветуй диету для улучшения сна"),
+        ("ghtdtn как дела", "Привет как дела"),
+        ("рудщ my friend", "Hello my friend"),
+        ("я сказал ytn, спасибо", "Я сказал нет, спасибо"),
+        ("мyзыка играет", "Музыка играет"),
+        ("мне надо учится дальше", "Мне надо учиться дальше"),
+        ("мне нравиться это", "Мне нравится это"),
+        ("все равно пойду", "Всё равно пойду"),
+        ("щастье есть", "Счастье есть"),
+        ("неправославный обычай", "Неправославный обычай"),
+        ("этот автокорект работает", "Этот автокоррект работает"),
+        ("я ложу деньги", "Я кладу деньги"),
+    ] {
+        assert_eq!(chat(&mut e, typed, &o), expected, "{typed}");
+    }
+    for text in [
+        "Надеюсь тебе понравится",
+        "Боюсь не получится",
+        "Может уже ложится спать",
+        "Все что нужно находится там",
+        "Download this from github",
+        "Things were much worse then",
+        "Это многопоточная игра",
+        "Webhook is ready",
+        "Криптан снова",
+        "Интерфейсик мне нравится",
+        "Открой systemd сейчас",
+        "Еду в СПб завтра",
+        "Купил театральную ложу вчера",
+    ] {
+        assert_eq!(chat(&mut e, text, &o), text);
+    }
+}

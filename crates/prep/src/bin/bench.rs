@@ -78,6 +78,10 @@ fn set_rules(e: &mut Engine, get: &dyn Fn(&str) -> Option<f32>) {
     num("CLATER", &mut r.choose_later);
     num("COMMA", &mut r.comma_margin);
     num("AGREE", &mut r.agree_margin);
+    num("RECOVER", &mut r.recover);
+    num("RECMID", &mut r.recover_mid);
+    num("RECSHORT", &mut r.recover_short);
+    num("RECPLAIN", &mut r.recover_plain);
     let c = &mut e.slips.costs;
     let mut all = 0.0;
     num("COSTS", &mut all);

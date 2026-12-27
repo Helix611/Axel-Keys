@@ -4,7 +4,7 @@ the encrypted one of 1.7.3 and 1.7.4 gone. Each case gets a LOCALAPPDATA and APP
 then leaves the registry and the Start menu alone, and this script makes sure it did.
 Usage: python train/check_install.py AxelKeysSetup.exe target/clean/release/axelkeys.exe [model.bin]
 The model is the one given to `prep installer`, model/compact.bin unless named. Keep the unchanged old installers as target/AxelKeysSetup-1.5.{0,1,2}.exe and -1.6.0.exe, -1.7.0.exe, -1.7.1.exe, -1.7.2.exe,
--1.7.3.exe, -1.7.4.exe. It also checks that no library planted next to the setup or an installed program gets
+-1.7.3.exe, -1.7.4.exe, -1.8.0.exe. It also checks that no library planted next to the setup or an installed program gets
 into it (train/check_dlls.py), and that the setup leaves a newer installation alone.
 
 Set AXELKEYS_OLD when the old setups are not in target.
@@ -33,6 +33,7 @@ LEGACY = {
     "1.7.2": "ad4d629dccd0c0843729e881384ad9d2289880900f17b8e38d060a84fa46c214",
     "1.7.3": "753bf904ec2fecf9d5c8af04293d31f0748ce7318d145c15b20716018618195f",
     "1.7.4": "b8502e726d0519c9c5d5662e19d648da5b7135877fe38ca7eb2250c45d516e20",
+    "1.8.0": "b4f219c076af16c83a21e716ce93ec6589825bcd046df66e33a7e25457e64a9a",
 }
 # Where the released setups lie, `target` unless named.
 OLD = Path(os.environ.get("AXELKEYS_OLD", "target"))
@@ -56,7 +57,7 @@ def old_files(version, folder, env):
         subprocess.run([source, "--install", "--no-autostart"], env=env, check=True, timeout=90)
         assert len(list(folder.glob("model-*.axk"))) == 1
         return
-    if version in ("1.6.0", "1.7.0", "1.7.1", "1.7.2"):
+    if version in ("1.6.0", "1.7.0", "1.7.1", "1.7.2", "1.8.0"):
         # Our own setup: into a LOCALAPPDATA of its own it leaves registry and shortcuts alone.
         subprocess.run([source, "--install", "--no-autostart"], env=env, check=True, timeout=90)
         assert digest(folder / MODEL) == MODEL_HASH
@@ -208,7 +209,8 @@ def check(setup, app, model, root, version):
     subprocess.run([setup, "--install", "--start", "--no-autostart"], env=env, cwd=home, check=True, timeout=90)
     # The installed programs are the built ones to the last byte: nothing was cut from them.
     assert digest(exe) == digest(app) and digest(remover) == digest(built_remover)
-    assert version_of(exe) == new and version_of(remover) == new
+    # The uninstaller may be an earlier one with the same code, see train/build_release.py.
+    assert version_of(exe) == new
     assert resources(exe) == [] and resources(remover) == []
     no_overlay(exe)
     no_overlay(remover)

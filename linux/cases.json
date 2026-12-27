@@ -1,0 +1,277 @@
+[
+ [
+  "привет \n",
+  "превет",
+  "привет"
+ ],
+ [
+  "привет \nпривет \n",
+  "дила",
+  "дела"
+ ],
+ [
+  "привет \nпривет \nдела \n",
+  "teh",
+  "the"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \n",
+  "helo",
+  "hello"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \n",
+  "ghbdtn",
+  "привет"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \n",
+  "hte",
+  ""
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \n",
+  "recieve",
+  "receive"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \n",
+  "langauge",
+  "language"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \n",
+  "helllo",
+  "hello"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \n",
+  "speling",
+  ""
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \n",
+  "adress",
+  "address"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \n",
+  "accomodate",
+  "accommodate"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \n",
+  "wierd",
+  "weird"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \n",
+  "frend",
+  ""
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \n",
+  "thier",
+  "their"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \n",
+  "seperate",
+  "separate"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \n",
+  "happend",
+  "happened"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \n",
+  "definetly",
+  ""
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \n",
+  "becuase",
+  "because"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \n",
+  "wrold",
+  "world"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \n",
+  "freind",
+  "friend"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \n",
+  "russia",
+  "Russia"
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \n",
+  "qwerty",
+  ""
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \n",
+  "keyboard",
+  ""
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \n",
+  "hello",
+  ""
+ ],
+ [
+  "привет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \n",
+  "HELLO",
+  ""
+ ],
+ [
+  "ривет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \n",
+  "Helo",
+  "Hello"
+ ],
+ [
+  "ет \nпривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \nHello \n",
+  "helo",
+  "hello"
+ ],
+ [
+  "ривет \nдела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \nHello \nhello \n",
+  "привет",
+  ""
+ ],
+ [
+  "ела \nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \nHello \nhello \nпривет \n",
+  "мир",
+  ""
+ ],
+ [
+  "\nthe \nhello \nпривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \nHello \nhello \nпривет \nмир \n",
+  "Превет",
+  "Привет"
+ ],
+ [
+  "ривет \nhte \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \nHello \nhello \nпривет \nмир \nПривет \n",
+  "ПРЕВЕТ",
+  "ПРИВЕТ"
+ ],
+ [
+  "te \nreceive \nlanguage \nhello \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \nHello \nhello \nпривет \nмир \nПривет \nПРИВЕТ \n",
+  "здраствуйте",
+  "здравствуйте"
+ ],
+ [
+  "lo \nspeling \naddress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \nHello \nhello \nпривет \nмир \nПривет \nПРИВЕТ \nздравствуйте \n",
+  "севодня",
+  "сегодня"
+ ],
+ [
+  "ress \naccommodate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \nHello \nhello \nпривет \nмир \nПривет \nПРИВЕТ \nздравствуйте \nсегодня \n",
+  "вапрос",
+  "вопрос"
+ ],
+ [
+  "ate \nweird \nfrend \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \nHello \nhello \nпривет \nмир \nПривет \nПРИВЕТ \nздравствуйте \nсегодня \nвопрос \n",
+  "ашипка",
+  "ошибка"
+ ],
+ [
+  "end \ntheir \nseparate \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \nHello \nhello \nпривет \nмир \nПривет \nПРИВЕТ \nздравствуйте \nсегодня \nвопрос \nошибка \n",
+  "опичатка",
+  "опечатка"
+ ],
+ [
+  "te \nhappened \ndefinetly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \nHello \nhello \nпривет \nмир \nПривет \nПРИВЕТ \nздравствуйте \nсегодня \nвопрос \nошибка \nопечатка \n",
+  "праграма",
+  "программа"
+ ],
+ [
+  "tly \nbecause \nworld \nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \nHello \nhello \nпривет \nмир \nПривет \nПРИВЕТ \nздравствуйте \nсегодня \nвопрос \nошибка \nопечатка \nпрограмма \n",
+  "компьютор",
+  "компьютер"
+ ],
+ [
+  "\nfriend \nRussia \nqwerty \nkeyboard \nhello \nHELLO \nHello \nhello \nпривет \nмир \nПривет \nПРИВЕТ \nздравствуйте \nсегодня \nвопрос \nошибка \nопечатка \nпрограмма \nкомпьютер \n",
+  "тектс",
+  "текст"
+ ],
+ [
+  "sia \nqwerty \nkeyboard \nhello \nHELLO \nHello \nhello \nпривет \nмир \nПривет \nПРИВЕТ \nздравствуйте \nсегодня \nвопрос \nошибка \nопечатка \nпрограмма \nкомпьютер \nтекст \n",
+  "хоршо",
+  "хорошо"
+ ],
+ [
+  "eyboard \nhello \nHELLO \nHello \nhello \nпривет \nмир \nПривет \nПРИВЕТ \nздравствуйте \nсегодня \nвопрос \nошибка \nопечатка \nпрограмма \nкомпьютер \nтекст \nхорошо \n",
+  "карова",
+  "корова"
+ ],
+ [
+  " \nHELLO \nHello \nhello \nпривет \nмир \nПривет \nПРИВЕТ \nздравствуйте \nсегодня \nвопрос \nошибка \nопечатка \nпрограмма \nкомпьютер \nтекст \nхорошо \nкорова \n",
+  "сабака",
+  "собака"
+ ],
+ [
+  " \nhello \nпривет \nмир \nПривет \nПРИВЕТ \nздравствуйте \nсегодня \nвопрос \nошибка \nопечатка \nпрограмма \nкомпьютер \nтекст \nхорошо \nкорова \nсобака \n",
+  "рускйи",
+  "русский"
+ ],
+ [
+  "ет \nмир \nПривет \nПРИВЕТ \nздравствуйте \nсегодня \nвопрос \nошибка \nопечатка \nпрограмма \nкомпьютер \nтекст \nхорошо \nкорова \nсобака \nрусский \n",
+  "дила",
+  ""
+ ],
+ [
+  "р \nПривет \nПРИВЕТ \nздравствуйте \nсегодня \nвопрос \nошибка \nопечатка \nпрограмма \nкомпьютер \nтекст \nхорошо \nкорова \nсобака \nрусский \nдила \n",
+  "пажалуйста",
+  "пожалуйста"
+ ],
+ [
+  "ИВЕТ \nздравствуйте \nсегодня \nвопрос \nошибка \nопечатка \nпрограмма \nкомпьютер \nтекст \nхорошо \nкорова \nсобака \nрусский \nдила \nпожалуйста \n",
+  "спасиба",
+  "спасибо"
+ ],
+ [
+  "авствуйте \nсегодня \nвопрос \nошибка \nопечатка \nпрограмма \nкомпьютер \nтекст \nхорошо \nкорова \nсобака \nрусский \nдила \nпожалуйста \nспасибо \n",
+  "спсибо",
+  "спасибо"
+ ],
+ [
+  "е \nсегодня \nвопрос \nошибка \nопечатка \nпрограмма \nкомпьютер \nтекст \nхорошо \nкорова \nсобака \nрусский \nдила \nпожалуйста \nспасибо \nспасибо \n",
+  "приветствую",
+  ""
+ ],
+ [
+  "прос \nошибка \nопечатка \nпрограмма \nкомпьютер \nтекст \nхорошо \nкорова \nсобака \nрусский \nдила \nпожалуйста \nспасибо \nспасибо \nприветствую \n",
+  "руддщ",
+  "hello"
+ ],
+ [
+  "с \nошибка \nопечатка \nпрограмма \nкомпьютер \nтекст \nхорошо \nкорова \nсобака \nрусский \nдила \nпожалуйста \nспасибо \nспасибо \nприветствую \nhello \n",
+  "сщьзгеук",
+  "computer"
+ ],
+ [
+  "бка \nопечатка \nпрограмма \nкомпьютер \nтекст \nхорошо \nкорова \nсобака \nрусский \nдила \nпожалуйста \nспасибо \nспасибо \nприветствую \nhello \ncomputer \n",
+  "добрый",
+  ""
+ ],
+ [
+  "чатка \nпрограмма \nкомпьютер \nтекст \nхорошо \nкорова \nсобака \nрусский \nдила \nпожалуйста \nспасибо \nспасибо \nприветствую \nhello \ncomputer \nдобрый \n",
+  "спасибо",
+  ""
+ ],
+ [
+  "ограмма \nкомпьютер \nтекст \nхорошо \nкорова \nсобака \nрусский \nдила \nпожалуйста \nспасибо \nспасибо \nприветствую \nhello \ncomputer \nдобрый \nспасибо \n",
+  "правильно",
+  ""
+ ],
+ [
+  "мпьютер \nтекст \nхорошо \nкорова \nсобака \nрусский \nдила \nпожалуйста \nспасибо \nспасибо \nприветствую \nhello \ncomputer \nдобрый \nспасибо \nправильно \n",
+  "проверка",
+  ""
+ ]
+]

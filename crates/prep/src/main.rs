@@ -239,7 +239,17 @@ fn installer(program: &str, model: &str, to: &str) {
         fs::read(target.join("release").join(format!("{name}.exe"))).unwrap()
     };
 
-    pack("uninstall", &build("uninstall", None));
+    // The uninstaller of an earlier release while its code is the same, see `kept` in
+    // train/build_release.py; otherwise a new one.
+    let uninstaller = match env::var_os("AXELKEYS_UNINSTALLER") {
+        Some(kept) => {
+            let bytes = fs::read(kept).expect("AXELKEYS_UNINSTALLER");
+            fs::write(target.join("release/uninstall.exe"), &bytes).unwrap();
+            bytes
+        }
+        None => build("uninstall", None),
+    };
+    pack("uninstall", &uninstaller);
     let assets = root.join("crates/app/assets");
     pack("app", &bin);
     pack("model", &model);

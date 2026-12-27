@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["gui"]
+[workspace.package]
+version = "1.9.0"
+edition = "2024"
+[package]
+name = "axel-linux"
+version.workspace = true
+edition.workspace = true
+publish = false
+license-file = "../LICENSE"
+[dependencies]
+engine = { path = "../crates/engine" }
+serde_json = "1"
+bytemuck = "1"
+[profile.release]
+strip = true
+codegen-units = 4
+panic = "abort"

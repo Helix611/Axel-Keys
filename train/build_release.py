@@ -6,6 +6,7 @@ One command, so that no flag can be forgotten: 1.7.3 had its setup and uninstall
 Control Flow Guard, because RUSTFLAGS was set for the first of the two commands only.
 -Zlocation-detail=none is not used for the program: Microsoft flagged it.
 """
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -18,6 +19,24 @@ def flags():
     home = os.environ["USERPROFILE"]
     return [f"--remap-path-prefix={home}=src", "-Ccontrol-flow-guard=yes",
             "-Clink-arg=/CETCOMPAT", "-Clink-arg=/RELEASE"]
+
+
+# What the uninstaller is made of.
+UNINSTALLER = ["crates/setup/src/uninstall.rs", "crates/setup/src/system.rs", "crates/setup/build.rs", "crates/dll_link.rs",
+               "crates/app/assets/icon.ico", "crates/app/assets/app.manifest"]
+NOTE = ROOT / "crates" / "setup" / "uninstall.txt"
+
+
+def kept():
+    """The released uninstaller, kept/Uninstall.exe, while its code is unchanged. A new build differs
+    only in the version number, yet Microsoft flagged that of 1.9.0 and not the one of 1.8.0, and a
+    file many people have already is trusted sooner. NOTE holds the hash of the code and of the file.
+    None when either differs or the file is not here: then a new one is built."""
+    code = hashlib.sha256(b"".join((ROOT / f).read_bytes().replace(b"\r\n", b"\n") for f in UNINSTALLER)).hexdigest()
+    file = ROOT / "kept" / "Uninstall.exe"
+    if not file.exists() or not NOTE.exists():
+        return None
+    return file if NOTE.read_text("ascii").split() == [code, hashlib.sha256(file.read_bytes()).hexdigest()] else None
 
 
 def main():
@@ -47,6 +66,9 @@ def main():
     setup_env = dict(env)
     if jobs:
         setup_env["CARGO_BUILD_JOBS"] = jobs[1]
+    if old := kept():
+        setup_env["AXELKEYS_UNINSTALLER"] = str(old)
+    print("uninstaller:", "kept from an earlier release" if old else "built anew", flush=True)
     run(str(ROOT / "target" / "tool" / "prep.exe"), "installer", str(release / "axelkeys.exe"),
         str(model), str(setup), environment=setup_env)
     check = [sys.executable, str(ROOT / "train" / "check_binary.py"), str(release / "axelkeys.exe"),
