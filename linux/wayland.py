@@ -88,7 +88,8 @@ class Desk:
             app = field.get_application()
             names = {(app.get_name() or '').strip().casefold(), _program(field.get_process_id()).casefold()} - {''}
             text = Atspi.Text
-            picked = field.is_text() and any(
+            has_text = field.is_text() if hasattr(field, 'is_text') else field.get_text_iface() is not None
+            picked = has_text and any(
                 r.start_offset != r.end_offset
                 for r in (text.get_selection(field, i) for i in range(min(text.get_n_selections(field), 4))))
             self.answer = (frozenset(names), picked)

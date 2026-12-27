@@ -94,7 +94,7 @@ def inside(tmp):
     def field():
         def walk(a, depth=0):
             try:
-                if a.get_state_set().contains(Atspi.StateType.FOCUSED) and a.is_text():
+                if a.get_state_set().contains(Atspi.StateType.FOCUSED) and (a.is_text() if hasattr(a, 'is_text') else a.get_text_iface() is not None):
                     return a
                 for i in range(min(a.get_child_count(), 60)):
                     if depth < 25 and (b := walk(a.get_child_at_index(i), depth + 1)):
