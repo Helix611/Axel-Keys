@@ -14,16 +14,8 @@ struct Version {
 const ALL: &[Version] = &[
     Version {
         number: "1.9.0",
-        added: &[
-            ("Сильно запутанные слова исправляются намного чаще: «пргрмирвание» станет «программирование»", "Badly mangled words are corrected far more often"),
-            ("Опечатка в чужой раскладке исправляется сразу: «ghtdtn» станет «привет»", "A slip in the wrong layout is corrected in one go: “ghtdtn” becomes “привет”"),
-            ("Axel Keys появилась и для Linux", "Axel Keys is now available for Linux too"),
-        ],
-        fixed: &[
-            ("«Надо учится» станет «учиться», «мне нравиться» станет «нравится», «все равно» станет «всё равно»", "More Russian spelling mistakes are corrected"),
-            ("Одна латинская буква в русском слове больше не мешает его исправить", "One Latin letter inside a Russian word no longer keeps it from being corrected"),
-            ("Заглавная в начале сообщения не пропадает, когда слово возвращается к набранному", "The capital at the start of a message stays when a word is changed back to what was typed"),
-        ],
+        added: &[("Axel Keys появилась и для Linux", "Axel Keys is now available for Linux too")],
+        fixed: &[("Улучшено исправление сложных слов", "Better corrections of difficult words")],
     },
     Version {
         number: "1.8.0",
