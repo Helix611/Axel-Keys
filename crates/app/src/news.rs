@@ -13,6 +13,14 @@ struct Version {
 /// The newest first.
 const ALL: &[Version] = &[
     Version {
+        number: "1.9.1",
+        added: &[],
+        fixed: &[
+            ("Реже портит верные слова: имена, названия и редкие формы", "Spoils fewer right words: names, titles and rare forms"),
+            ("Исправление работает в большем числе систем Linux", "Corrections work on more Linux systems"),
+        ],
+    },
+    Version {
         number: "1.9.0",
         added: &[("Axel Keys появилась и для Linux", "Axel Keys is now available for Linux too")],
         fixed: &[("Улучшено исправление сложных слов", "Better corrections of difficult words")],

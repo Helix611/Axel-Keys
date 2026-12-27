@@ -127,7 +127,8 @@ class Channel:
             self.pending=False
         data=memoryview((json.dumps(packet,ensure_ascii=False,separators=(',',':'))+'\n').encode())
         if len(data)>=(1<<20):return None
-        deadline=time.monotonic()+(.3 if 'lists' in packet else .05)
+        # A hard word takes 0.035 s on a free computer and more on a busy one: too short a limit leaves it uncorrected.
+        deadline=time.monotonic()+(.3 if 'lists' in packet else .15)
         while data:
             pipe=self.proc.stdin
             if not select.select([], [pipe],[],max(0,deadline-time.monotonic()))[1]:raise TimeoutError
@@ -570,7 +571,7 @@ class Session:
         self.factory = IBus.Factory.new(self.conn)
         self.factory.add_engine(NAME, Axel.__gtype__)
         obj = IBus.Component.new('org.freedesktop.IBus.AxelKeysDesktop',
-            'Axel Keys', '1.9.0', '', '', '', '', '')
+            'Axel Keys', '1.9.1', '', '', '', '', '')
         obj.add_engine(IBus.EngineDesc(name=NAME, longname='Axel Keys',
             language='en', layout='default', icon=str(BASE/'axel.png'), symbol='Ax',
             description='Axel Keys · русский и английский'))

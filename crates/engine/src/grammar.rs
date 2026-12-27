@@ -386,6 +386,39 @@ fn reflexive(before: &str, w: &str) -> Option<String> {
     None
 }
 
+/// A real word that cannot stand in its phrase, where the word meant is beyond doubt. Anything that
+/// could also be right is left alone: `the from field`, `if it is higher then we wait`,
+/// `строительная кампания`.
+fn phrase(before: &str, w: &str) -> Option<&'static str> {
+    if !matches!(w, "компания" | "кампания" | "affect" | "advise" | "from" | "loose" | "their" | "then") {
+        return None;
+    }
+    let clause = before.rsplit(['.', '!', '?', '\n']).next().unwrap_or(before);
+    let mut words = clause.split_whitespace().rev().map(fold);
+    let prev = words.next()?;
+    let prior = words.next().unwrap_or_default();
+    let prior = prior.as_str();
+    Some(match (prev.as_str(), w) {
+        ("предвыборная" | "избирательная" | "посевная" | "призывная" | "агитационная", "компания") => "кампания",
+        ("управляющая", "кампания") => "компания",
+        ("took" | "taken", "affect") => "effect",
+        ("some" | "any", "advise") if matches!(prior, "need" | "needs" | "needed" | "want" | "give" | "gave" | "get") => "advice",
+        ("the", "from") if matches!(prior, "sign" | "signed") => "form",
+        ("to", "loose") if matches!(prior, "afford" | "want" | "wants" | "wanted" | "going" | "hate" | "expect" | "about") => "lose",
+        ("right", "their") if matches!(prior, "stay" | "stand" | "stood" | "standing" | "sit" | "sitting" | "wait" | "waiting") => {
+            "there"
+        }
+        // `if it is higher then stop`, `it was better then`: a real `then`.
+        ("better" | "worse" | "higher" | "lower" | "faster" | "slower" | "cheaper" | "safer" | "bigger" | "smaller", "then")
+            if matches!(prior, "is" | "are" | "looks" | "seems")
+                && !words.any(|x| matches!(x.as_str(), "if" | "when" | "whenever" | "once" | "unless" | "until" | "while" | "as")) =>
+        {
+            "than"
+        }
+        _ => return None,
+    })
+}
+
 impl Engine {
     /// Everything that should change now that `chunk` is finished: the word itself and, if the
     /// new word settles something, what stands before it. `last` is the word before this one.
@@ -398,6 +431,14 @@ impl Engine {
         o: &Options,
     ) -> Option<Fix> {
         let (lead, word, end) = core(chunk);
+        // `getName()` is code, `O'Neil` and `d'Artagnan` are names: nothing to put right there.
+        if chunk.ends_with("()")
+            || word.contains(['\'', '’'])
+                && case_of(word) != Case::Upper
+                && word.chars().skip(1).any(char::is_uppercase)
+        {
+            return None;
+        }
         // A sign key inside a Russian word typed with a slip of the layout: `gри;ок` is no word.
         if o.layout
             && o.mixed_layout
@@ -421,7 +462,7 @@ impl Engine {
         let foreign = o.ukrainian && self.ukrainian(f.before, &fold(word));
         if o.grammar && !foreign && lead.is_empty() && !is_junk_chunk(chunk) && matches!(case_of(word), Case::Lower | Case::Title) {
             let w = fold(word);
-            if (w.ends_with("ся") || w.ends_with("ца") && !self.vocab.is_valid(&w))
+            if (w.ends_with("ся") || w.ends_with("ца") && !self.vocab.is_valid(&w) || w == "нравица")
                 && !self.settled_word(&w, me)
                 && !self.lists.keeps(&w, o.common_short)
                 && let Some(t) = reflexive(f.before, &w)
@@ -431,6 +472,15 @@ impl Engine {
             {
                 return Some(Fix { back: 0, text: format!("{}{end}", wear(case_of(word), t)), kind: Kind::Grammar, layout: None });
             }
+        }
+        if o.grammar
+            && !foreign
+            && lead.is_empty()
+            && case_of(word) == Case::Lower
+            && !self.settled_word(&fold(word), me)
+            && let Some(right) = phrase(f.before, &fold(word))
+        {
+            return Some(Fix { back: 0, text: format!("{right}{end}"), kind: Kind::Grammar, layout: None });
         }
         let spelling = || {
             let folded = fold(word);
@@ -477,6 +527,7 @@ impl Engine {
             typed != shown
                 && (o.grammar && settled(&typed, &shown)
                     || o.grammar && before.and_then(|b| reflexive(b, &typed)).is_some_and(|w| w == shown)
+                    || o.grammar && before.and_then(|b| phrase(b, &typed)).is_some_and(|w| w == shown)
                     || self.stem(&typed, Lang::Ru, me).is_some_and(|w| fold(&w) == shown))
         });
 

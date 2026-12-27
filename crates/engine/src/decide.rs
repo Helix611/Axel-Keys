@@ -189,6 +189,10 @@ pub struct Rules {
     pub recover_short: f32,
     /// More still when the letters follow each other as in an ordinary word: `криптан`, `webhook`.
     pub recover_plain: f32,
+    /// Below this frequency a word does not replace another form of itself.
+    pub rare_form: f32,
+    /// More than one slip in an unknown word with a capital inside a sentence: 1 leaves it alone.
+    pub far_names: f32,
 }
 impl Default for Rules {
     fn default() -> Self {
@@ -230,6 +234,8 @@ impl Default for Rules {
             recover_mid: 1.5,
             recover_short: 1.0,
             recover_plain: 4.0,
+            rare_form: 4.5,
+            far_names: 1.0,
         }
     }
 }
@@ -331,6 +337,15 @@ fn ending(a: &str, b: &str) -> bool {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     let same = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
     same + 2 >= a.len().max(b.len()) && same + 1 <= a.len().min(b.len())
+}
+
+/// Two forms of one Russian noun: a stem of five letters or more with the usual endings.
+fn same_stem(a: &str, b: &str) -> bool {
+    const ENDS: &[&str] = &[
+        "", "а", "у", "ы", "и", "е", "ов", "ом", "ам", "ами", "ах", "ой", "ей", "ев", "ем", "я", "ю", "ям", "ями", "ях",
+    ];
+    let same: usize = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).map(|(x, _)| x.len_utf8()).sum();
+    a[..same].chars().count() >= 5 && ENDS.contains(&&a[same..]) && ENDS.contains(&&b[same..])
 }
 
 /// Words that take `-то`, `-либо` and `-нибудь`.
@@ -1083,7 +1098,20 @@ impl Engine {
                         stem == w || lang == Lang::Ru && n >= 10 && w.strip_prefix("об") == Some(stem)
                     })
                     && !self.settled_word(&folded, me);
+                // `лайфтаймы`, `магнетары`: the vocabulary may have a rare word in one form only.
+                let inflected = unknown
+                    && lang == Lang::Ru
+                    && n >= 6
+                    && k == Kind::Typo
+                    && !self.settled_word(&folded, me)
+                    && self.vocab.habit(&folded).is_none()
+                    && self.vocab.id(&w).is_none_or(|id| self.vocab.log_count(id) < self.rules.rare_form)
+                    && same_stem(&folded, &w);
+                // A capital inside a sentence and more than one slip: a name that no list has.
+                let name = named && unknown && far && self.rules.far_names > 0.0 && !self.settled_word(&folded, me);
                 if !stripped
+                    && !inflected
+                    && !name
                     && !jumble
                     && !rude
                     && !(lang == Lang::En && shape == Case::Lower && n <= 5 && unknown && acronym_of(&w))
@@ -1838,6 +1866,20 @@ impl Engine {
             && self.vocab.id(&alt_f).is_none_or(|i| self.vocab.log_count(i) < 6.0)
             && let Some(local) = self.respell(f, word, if ru { Lang::Ru } else { Lang::En }, me, o)
             && self.vocab.id(&fold(&local)).is_some_and(|i| self.vocab.log_count(i) >= 8.0)
+            && recovery::layout_distance(&typed_f, &fold(&local)) == 1
+        {
+            return None;
+        }
+        // `правило ещк`: among words of its own language a slip in a very common word is likelier
+        // than one short word of the other language.
+        if o.typos
+            && whole
+            && n == 3
+            && !near
+            && !before.is_empty()
+            && !self.known(me, &typed_f)
+            && let Some(local) = self.respell(f, word, if ru { Lang::Ru } else { Lang::En }, me, o)
+            && self.vocab.id(&fold(&local)).is_some_and(|i| self.vocab.log_count(i) >= 11.0)
             && recovery::layout_distance(&typed_f, &fold(&local)) == 1
         {
             return None;

@@ -4,7 +4,7 @@ the encrypted one of 1.7.3 and 1.7.4 gone. Each case gets a LOCALAPPDATA and APP
 then leaves the registry and the Start menu alone, and this script makes sure it did.
 Usage: python train/check_install.py AxelKeysSetup.exe target/clean/release/axelkeys.exe [model.bin]
 The model is the one given to `prep installer`, model/compact.bin unless named. Keep the unchanged old installers as target/AxelKeysSetup-1.5.{0,1,2}.exe and -1.6.0.exe, -1.7.0.exe, -1.7.1.exe, -1.7.2.exe,
--1.7.3.exe, -1.7.4.exe, -1.8.0.exe. It also checks that no library planted next to the setup or an installed program gets
+-1.7.3.exe, -1.7.4.exe, -1.8.0.exe, -1.9.0.exe. It also checks that no library planted next to the setup or an installed program gets
 into it (train/check_dlls.py), and that the setup leaves a newer installation alone.
 
 Set AXELKEYS_OLD when the old setups are not in target.
@@ -34,6 +34,7 @@ LEGACY = {
     "1.7.3": "753bf904ec2fecf9d5c8af04293d31f0748ce7318d145c15b20716018618195f",
     "1.7.4": "b8502e726d0519c9c5d5662e19d648da5b7135877fe38ca7eb2250c45d516e20",
     "1.8.0": "b4f219c076af16c83a21e716ce93ec6589825bcd046df66e33a7e25457e64a9a",
+    "1.9.0": "e115d748d91b25652ef001e582b3cb02f8a6287df428ba64fea20df1f2383b77",
 }
 # Where the released setups lie, `target` unless named.
 OLD = Path(os.environ.get("AXELKEYS_OLD", "target"))
@@ -57,7 +58,7 @@ def old_files(version, folder, env):
         subprocess.run([source, "--install", "--no-autostart"], env=env, check=True, timeout=90)
         assert len(list(folder.glob("model-*.axk"))) == 1
         return
-    if version in ("1.6.0", "1.7.0", "1.7.1", "1.7.2", "1.8.0"):
+    if version in ("1.6.0", "1.7.0", "1.7.1", "1.7.2", "1.8.0", "1.9.0"):
         # Our own setup: into a LOCALAPPDATA of its own it leaves registry and shortcuts alone.
         subprocess.run([source, "--install", "--no-autostart"], env=env, check=True, timeout=90)
         assert digest(folder / MODEL) == MODEL_HASH

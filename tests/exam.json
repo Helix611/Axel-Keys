@@ -1,0 +1,66 @@
+{
+ "version": "1.9.1",
+ "score": 84.96,
+ "sections": {
+  "ru one slip": [
+   290,
+   290
+  ],
+  "ru two slips": [
+   279,
+   289
+  ],
+  "ru many slips": [
+   194,
+   224
+  ],
+  "ru short word": [
+   239,
+   244
+  ],
+  "en one slip": [
+   127,
+   134
+  ],
+  "en two slips": [
+   114,
+   129
+  ],
+  "en short word": [
+   123,
+   131
+  ],
+  "wrong layout": [
+   208,
+   208
+  ],
+  "layout and slip": [
+   132,
+   139
+  ],
+  "spelling": [
+   90,
+   95
+  ],
+  "commas": [
+   23,
+   30
+  ],
+  "nothing to fix": [
+   712,
+   724
+  ],
+  "everyday cases": [
+   295,
+   300
+  ],
+  "word endings": [
+   193,
+   415
+  ]
+ },
+ "tasks": 3352,
+ "right": 3019,
+ "wrong changes": 91,
+ "spoiled words": 16
+}

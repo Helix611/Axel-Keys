@@ -82,6 +82,8 @@ fn set_rules(e: &mut Engine, get: &dyn Fn(&str) -> Option<f32>) {
     num("RECMID", &mut r.recover_mid);
     num("RECSHORT", &mut r.recover_short);
     num("RECPLAIN", &mut r.recover_plain);
+    num("RAREFORM", &mut r.rare_form);
+    num("FARNAMES", &mut r.far_names);
     let c = &mut e.slips.costs;
     let mut all = 0.0;
     num("COSTS", &mut all);

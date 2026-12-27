@@ -548,3 +548,47 @@ fn mangled_words_and_layout_slips() {
         assert_eq!(chat(&mut e, text, &o), text);
     }
 }
+
+/// Whole messages the way the program types them, with a second look at the word before.
+#[test]
+#[ignore = "requires the release language model"]
+fn names_code_and_fixed_phrases() {
+    let mut e = engine();
+    let o = Options::default();
+    for (typed, expected) in [
+        ("Please email O'Neil and O’Connor today", "Please email O'Neil and O’Connor today"),
+        ("вызови getName() ещё раз", "Вызови getName() ещё раз"),
+        ("я купил лайфтаймы и магнетары", "Я купил лайфтаймы и магнетары"),
+        ("объясни это правило ещк раз", "Объясни это правило ещё раз"),
+        ("мне нравица этот цвет", "Мне нравится этот цвет"),
+        ("предвыборная компания началась вчера", "Предвыборная кампания началась вчера"),
+        ("please sign the from and send it", "Please sign the form and send it"),
+        ("this is better then nothing", "This is better than nothing"),
+        ("submit this from home", "Submit this from home"),
+        ("life was better then", "Life was better then"),
+        ("if the price is higher then we wait", "If the price is higher then we wait"),
+        ("check the from header", "Check the from header"),
+        ("she was standing over their beds", "She was standing over their beds"),
+        ("это была строительная кампания сезона", "Это была строительная кампания сезона"),
+        ("they left their bags over there", "They left their bags over there"),
+    ] {
+        let me = Personal::default();
+        let mut out = String::new();
+        let mut last: Option<(String, String)> = None;
+        for chunk in typed.split(' ') {
+            let f = Field { before: &out, from_start: true, troll: false };
+            let before = last.as_ref().map(|(typed, shown)| Before { typed, shown });
+            let mut shown = chunk.to_string();
+            if let Some(fix) = e.finish_word(&f, before, chunk, &me, &o) {
+                let keep = out.chars().count() - fix.back;
+                out = out.chars().take(keep).collect::<String>() + &fix.text;
+                shown = fix.text.rsplit(' ').next().unwrap_or("").to_string();
+            } else {
+                out.push_str(chunk);
+            }
+            last = Some((chunk.to_string(), shown));
+            out.push(' ');
+        }
+        assert_eq!(out.trim_end(), expected, "{typed}");
+    }
+}

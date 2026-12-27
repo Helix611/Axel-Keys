@@ -1,0 +1,300 @@
+Арсений живёт в Кременчуге, а Злата в Ужгороде
+завтра приедут Тимур, Аглая и Демьян
+я поставил Kubernetes и настроил nginx
+открой файл config.yaml и поменяй порт
+у меня видеокарта RTX 4070 и 32 ГБ памяти
+лол, это же просто мем
+мы катнули пару каток в доту
+скинь ссылку на гитхаб
+залей билд в стим до вечера
+он забанил меня в дискорде
+надо закоммитить и запушить ветку
+этот баг фиксили ещё в прошлом релизе
+имхо, это такое себе решение
+чел, ты вообще читал задание
+норм, я скоро буду
+спс, выручил
+щас гляну и отпишусь
+го в кс вечером
+хз, может быть и так
+у нас тимлид ушёл в отпуск
+это чистый кринж, если честно
+мой ник в игре Vortex99
+напиши на почту info@example.com
+сайт example.org не открывается
+в функции getUserName ошибка
+запусти cargo build --release
+переменная total_count равна нулю
+температура минус 15, ветер 7 м/с
+встреча в 18:30 в кабинете 214
+рейс PS 713 прилетает в 9:05
+мне выписали ибупрофен и омепразол
+у бабушки гонартроз и гипертония
+мы изучали митохондрии и рибосомы
+он защитил диссертацию по нейролингвистике
+купили шуруповёрт, саморезы и дюбели
+повесь карниз над эркером
+свари борщ и сделай пампушки
+на обед были вареники и холодец
+попробуй хумус, фалафель и тахини
+играли в каркассон и дженгу
+Гермиона и Рон ждали Гарри в Хогсмиде
+я перечитываю Достоевского и Куприна
+мы слушали Рахманинова и Шостаковича
+в Копенгагене дороже, чем в Гданьске
+вчера ездили в Бучу и Ирпень
+Иссык-Куль прекрасен летом
+кот Мурзик и пёс Барбос подружились
+у меня корги, а у неё шпиц
+это был флешбэк главного героя
+он рогейнист и спелеолог
+ни фига себе, вот это да
+ой, а я и не знал
+эх, жалко, что не получилось
+ага, понял, сделаю
+кое-где ещё лежит снег
+он как-никак мой брат
+по-моему, вышло неплохо
+из-под крана течёт ржавая вода
+она то ли спит, то ли читает
+мы шли бок о бок
+он ложкой ел мёд из банки
+я лечу домой рейсом Киев
+вот бы сейчас в горы
+рот болит после стоматолога
+бар закрыт, бур сломан, бор густой
+кит, кот и код — три разных слова
+она пела, пила чай и пилила доску
+компания кампанию не одобрила
+у нас в чате админ и три модера
+пинг 40, фпс 144, полёт нормальный
+апнул ранг до глобала
+не душни, пожалуйста
+этот вайб просто топ
+рилс набрал сто тысяч
+зумеры и бумеры опять спорят
+подключи термопасту и кулер
+прошивка OpenWrt встала без проблем
+в Blender отрендерил сцену за час
+я пишу на Rust, а он на Python
+сделай git rebase, а не merge
+включи VPN и проверь DNS
+API вернул код 404
+подпиши PDF и отправь в ЖЭК
+МВД и СБУ сделали заявление
+НДС 20 процентов, ФОП третьей группы
+отдай СМСку оператору
+дай пять, братан
+ну ты и жук
+ох уж эти сказочники
+Olena moved from Kharkiv to Rotterdam
+my friend Siobhan lives near Loch Ness
+run npm install and restart the server
+open main.rs and rename the struct
+the variable user_id is never used
+i pushed the fix to the dev branch
+lol that was so random
+brb, getting some snacks
+idk, maybe tomorrow
+ngl this track slaps
+gg, well played everyone
+he got banned from the subreddit
+the API returns a JSON object
+use grep and sed to clean the logs
+the patient was given amoxicillin
+we studied mitochondria and ribosomes
+the quokka is a small marsupial
+she plays the ukulele and the oboe
+we ate gnocchi, tiramisu and bruschetta
+the fjords near Bergen are stunning
+i am reading Dostoevsky and Murakami
+her nickname is Pixel42
+email me at hello@example.com
+it is 7 pm in Tokyo
+the cat sat on the mat
+a bat, a bit, a bot and a but
+their house is over there
+i would rather lie down
+the bass player caught a bass
+let him lead the lead singer
+who is whose cousin
+it lost its tail
+we won one game
+he read the red book
+the sous chef made a roux
+the GPU has 16 GB of VRAM
+turn on the VPN first
+my PC runs Debian and Windows
+the kernel module failed to load
+yep, sounds good
+nah, not today
+omg, no way
+мой дед был бондарем и шорником
+на гербе изображён единорог с секирой
+солверы и трассировщики считают ночью
+клоунесса раздавала детям шарики
+в аквариуме живут гуппи, неоны и скалярии
+он коллекционирует нэцкэ и экслибрисы
+рагу с пастернаком и сельдереем
+мы пили матчу и ели моти
+у него тахикардия и межпозвоночная грыжа
+невролог назначил мидокалм и мильгамму
+в подъезде ставят домофон Vizit
+я прошёл Ведьмака и Сталкера
+Аксинья, Ратибор и Есения уже здесь
+это написал Кортасар или Борхес
+мы проехали Жмеринку и Бердичев
+летом были в Батуми и Мцхете
+я подсел на дорамы и манхву
+он косплеит Геральта
+мой краш опять онлайн
+это был жёсткий фейл
+кринжово, но смешно
+запости это в сторис
+он флексит новой тачкой
+не агрись, я пошутил
+мы задонатили стримеру
+он опять тильтует в рейтинге
+ливни из пати и зайди снова
+нерфанули моего любимого перса
+кулдаун у ульты огромный
+соберём рейд на босса
+заюзай хилку, пока не поздно
+этот хейтер всех достал
+лайкни и репостни, плиз
+токсик какой-то попался
+забей, это рофл
+зашквар, а не сервис
+я в шоке, ребят
+ребзя, кто в субботу на шашлыки
+Серёга, Лёха и Димон уже выехали
+Настюха, глянь почту
+Санёк с Танюхой помирились
+мамуля, я скоро приеду
+дедуля починил радиолу
+котейка мурлычет на подоконнике
+пёсель сгрыз тапок
+вкусняшки в верхнем ящике
+винишко и сырная нарезка готовы
+погодка сегодня шепчет
+денёк выдался суетной
+работёнка нашлась непыльная
+компилятор ругается на лайфтаймы
+сделай инстанс и подними докер
+в логах сплошные таймауты
+прокинь порт через роутер
+бэкенд на Go, фронтенд на Svelte
+у меня упал продакшен
+напиши юнит-тесты на парсер
+добавь миграцию и сиды
+отревьюй мой пулреквест
+в джире висит тикет QA-218
+кэш инвалидируется раз в час
+хеш не совпал, файл битый
+сделай дамп постгреса
+перепрошей биос и включи XMP
+на материнке сгорел конденсатор
+припой, флюс и канифоль в коробке
+поменял колодки, шаровые и сайлентблоки
+у Шкоды застучал гидрокомпенсатор
+резина Nokian, литьё на семнадцать
+гипсокартон и ротбанд привезут утром
+затирка для плитки цвета беж
+я вяжу амигуруми крючком
+сшила сыну кигуруми
+макраме, батик и фелтинг в программе
+контровой свет и боке на портрете
+мы пели акапелла в терцию
+бас-гитара, укулеле и кахон
+у сольфеджио сложный диктант
+гроссмейстер разыграл сицилианскую защиту
+в дзюдо он дошёл до коричневого пояса
+кёрлинг и биатлон покажут вечером
+падел стал популярнее сквоша
+нотариус заверил доверенность
+кадастровый номер и техпаспорт готовы
+апелляция подана, ждём вердикта
+амортизация и маржинальность выросли
+дебиторка закрыта, акты подписаны
+эквайринг подключили за день
+я оформил ипотеку под семь процентов
+кот породы мейн-кун, а кошка сфинкс
+у нас растут гортензии, хосты и туи
+монстера и замиокулькас не любят полива
+он ихтиолог, она орнитолог
+квазары и магнетары светят ярче
+интеграл берётся по частям
+синус, косинус и котангенс угла
+изотопы ксенона и криптона
+альдегиды и кетоны на экзамене
+палеолит, мезолит и неолит
+дякую, всё получил
+чекаю на тебе біля входу
+де ти зараз, я вже вийшов
+привіт, як справи сьогодні
+бро, чекни личку
+ну такое, на троечку
+ммм, как вкусно пахнет
+хм, странно всё это
+угу, договорились
+тьфу ты, опять дождь
+блин, забыл зарядку
+капец, уже полночь
+пипец как холодно
+ваще огонь получилось
+чё там по времени
+тыщу лет не виделись
+she knitted an amigurumi axolotl
+the luthier repaired my mandolin
+our cat is a ragdoll, hers is a sphynx
+he collects netsuke and ephemera
+the cooper and the farrier shared a barn
+i ordered bibimbap and tteokbokki
+the podcast is about cryptids
+that boss got nerfed in the last patch
+your loadout is cracked, my dude
+she is streaming on Twitch tonight
+rizz, sus and yeet are in the dictionary now
+i refactored the parser and the lexer
+the linter complains about shadowing
+docker compose up fails on arm64
+mount the NVMe drive with ext4
+the webhook returns a 502
+Aoife, Niamh and Saoirse are coming
+we hiked from Llanberis to Betws
+Zbigniew works in Gdynia
+the oncologist mentioned a biopsy
+photons and gluons are bosons
+the archaeologist found an amphora
+heteroscedasticity breaks the test
+a fjord, a skerry and a holm
+the barista made me a cortado
+his alibi was airtight
+gonna grab a bite, wanna come
+kinda tired, but whatever
+dunno, ask your sis
+yeah, that tracks
+tbh i forgot
+the vibe was immaculate
+she ghosted me, bruh
+the goalie saved a penalty
+umami, tahini and sumac
+my nibling turned three
+строительная компания выиграла тендер
+рекламная кампания стартует весной
+вся компания собралась у костра
+избирательная кампания длилась месяц
+they left their bags over there
+there is a letter from the bank
+fill in this form and sign it
+the train from London is late
+i would rather lose the game than cheat
+this screw is loose
+my advice is to wait
+i advise you to wait
+the room was quite small
+please be quiet for a moment
+first we eat, then we go
+she is taller than him
+the side effect was mild
+how will this affect the price
