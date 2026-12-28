@@ -3,6 +3,26 @@
 use super::look::Before;
 use super::*;
 
+// Limit automatic edits to a small set of common, unambiguous contexts.
+// Initial letters alone cannot predict pronunciation (hour, university, one).
+fn english_pair(previous: &str, now: &str) -> Option<&'static str> {
+    let (lead, word, _) = core(now);
+    if !lead.is_empty() || !word.bytes().all(|b| b.is_ascii_lowercase()) {
+        return None;
+    }
+    match (previous.to_ascii_lowercase().as_str(), word) {
+        ("a", "apple" | "orange" | "example" | "idea" | "answer" | "interesting" | "important"
+            | "excellent" | "easy" | "hour" | "honest" | "umbrella" | "email" | "error") => Some("an"),
+        ("an", "good" | "great" | "new" | "small" | "big" | "different" | "useful" | "unique"
+            | "university" | "user" | "book" | "car" | "problem" | "question") => Some("a"),
+        ("your", "definitely" | "probably" | "already" | "absolutely") => Some("you're"),
+        ("their" | "they're" | "they’re", "is" | "are" | "was" | "were" | "exists") => Some("there"),
+        ("there", "parents" | "children" | "friends" | "belongings") => Some("their"),
+        ("their", "definitely" | "probably" | "already" | "absolutely") => Some("they're"),
+        _ => None,
+    }
+}
+
 /// Nobody says these twice on purpose. `что что`, `очень очень`, `да да` may be meant.
 const TWICE: &[&str] = &[
     "и", "в", "на", "с", "к", "по", "за", "от", "из", "у", "о", "для", "но", "или", "если", "при", "до", "без", "под",
@@ -617,6 +637,25 @@ impl Engine {
             line.truncate(rest.len() - 'е'.len_utf8());
             line.push_str("ё ");
             kind = kind.or(Some(Kind::Yo));
+        }
+        if o.english_grammar
+            && !foreign
+            && line == &f.before[from..]
+            && let Some(last) = last
+            && last.typed.eq_ignore_ascii_case(last.shown)
+            && matches!(case_of(last.shown), Case::Lower | Case::Title)
+            && let Some(prefix) = line.strip_suffix(' ').and_then(|s| s.strip_suffix(last.shown))
+            && (prefix.is_empty() || prefix.ends_with(' '))
+            && !self.lists.keeps(&fold(last.typed), o.common_short)
+            && !me.knows(&fold(last.typed))
+            && let Some(replacement) = english_pair(last.shown, &now)
+            && self.safe_automatic_text(replacement)
+        {
+            let start = prefix.len();
+            line.truncate(start);
+            line.push_str(&wear(case_of(last.shown), replacement.to_string()));
+            line.push(' ');
+            kind = Some(Kind::Grammar);
         }
         let was = &f.before[from..];
         let same: usize = was.chars().zip(line.chars()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum();

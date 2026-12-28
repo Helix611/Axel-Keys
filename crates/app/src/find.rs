@@ -152,6 +152,7 @@ pub const ALL: &[Entry] = &[
     row(Txt, "signs", ("Две заглавные", "Two capitals"), "две большие буквы, заглавные подряд, капс, капслок, capslock, caps lock, shift залип, two capitals"),
     row(Txt, "signs", ("Запятые", "Commas"), "запятая, знаки препинания, пунктуация, ставит запятые сам, comma, punctuation"),
     row(Txt, "signs", ("Окончания", "Endings"), "грамматика, согласование, ихний, род, меняет окончания, grammar, endings"),
+    row(Txt, "signs", ("Английская грамматика", "English grammar"), "артикли, английский, articles, your, their, there, they're"),
     row(Txt, "signs", ("Буква ё", "The letter ё"), "ставить е с точками, еще ещё, ёфикатор, yo letter"),
     row(Txt, "signs", ("Слово дважды", "A word typed twice"), "повтор слова, удвоенные слова, два одинаковых слова, repeated word, duplicate"),
     row(Txt, "signs", ("Дефисы", "Hyphens"), "дефис, тире, кто то, во первых, черточка, hyphen, dash"),

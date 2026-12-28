@@ -8,7 +8,7 @@ def validate(raw,lists):
     if len(raw)!=432:raise ValueError('settings')
     for pos,limit in [(184,2),(185,8),(388,1),(391,0),(392,15),(418,2),(419,2),(420,2),(423,3),(425,10)]:
         if raw[pos]>limit:raise ValueError('enum')
-    for pos in [*range(228,246),*range(400,405),*range(407,413)]:
+    for pos in [*range(228,247),*range(400,405),*range(407,413)]:
         if raw[pos]>1:raise ValueError('bool')
     for pos,low,high in [(224,0,1),(360,0,3000),(364,0,1),(368,.1,3),(372,0,2),(376,0,1)]:
         if not low<=struct.unpack_from('f',raw,pos)[0]<=high:raise ValueError('float')

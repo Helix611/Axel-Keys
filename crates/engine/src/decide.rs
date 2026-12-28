@@ -49,6 +49,7 @@ pub struct Options {
     pub commas: bool,
     /// `он приехала`, `одеть куртку`, `хочем`.
     pub grammar: bool,
+    pub english_grammar: bool,
     /// The abbreviations that came with the program.
     pub common_short: bool,
     /// Suggest several words at once when they are very likely.
@@ -77,6 +78,7 @@ impl Default for Options {
             doubles: true,
             commas: true,
             grammar: true,
+            english_grammar: false,
             common_short: false,
             phrases: true,
             troll: false,
