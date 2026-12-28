@@ -651,11 +651,15 @@ impl Engine {
             && let Some(replacement) = english_pair(last.shown, &now)
             && self.safe_automatic_text(replacement)
         {
-            let start = prefix.len();
-            line.truncate(start);
-            line.push_str(&wear(case_of(last.shown), replacement.to_string()));
-            line.push(' ');
-            kind = Some(Kind::Grammar);
+            // Keep the entire article in the edit. For a -> an, trimming the
+            // common prefix would make this look like a space-only edit to IBus.
+            let previous = wear(case_of(last.shown), replacement.to_string());
+            return Some(Fix {
+                back: last.shown.chars().count() + 1,
+                text: format!("{previous} {now}"),
+                kind: Kind::Grammar,
+                layout: None,
+            });
         }
         let was = &f.before[from..];
         let same: usize = was.chars().zip(line.chars()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum();
