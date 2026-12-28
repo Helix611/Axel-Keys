@@ -23,6 +23,7 @@ mod rating;
 mod probe;
 mod setup;
 mod shared;
+mod signal;
 mod skin;
 mod sound;
 mod store;
@@ -62,6 +63,8 @@ const MSG_TRAY: u32 = WM_APP + 10;
 const MSG_OPEN: u32 = WM_APP + 11;
 pub const MSG_QUIT: u32 = WM_APP + 12;
 const MSG_UPDATE: u32 = WM_APP + 13;
+/// A correction to tell the island of Atoll about, see `signal.rs`.
+const MSG_SIGNAL: u32 = WM_APP + 14;
 
 static RU: AtomicBool = AtomicBool::new(true);
 pub fn is_ru() -> bool {
@@ -269,6 +272,7 @@ unsafe fn run(settings: store::Settings, open: bool, updates: bool) {
         if read(&shared().settings).paused {
             SetTimer(Some(w), RELEASE, 3000, None);
         }
+        signal::state();
         notice::start();
         spawn("update", Box::new(update::run));
         // Windows tells us when another window or field comes to the front; no polling needed.
@@ -333,6 +337,7 @@ pub fn switched() {
         model::warm_again();
     }
     s.overlay.send(Show::Switched(!paused));
+    signal::state();
     tray(main, NIM_MODIFY);
     unsafe {
         if paused {
@@ -488,6 +493,7 @@ unsafe extern "system" fn main_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
                 _ => {}
             },
             MSG_UPDATE => window::redraw(),
+            MSG_SIGNAL => signal::corrected(w.0),
             MSG_OPEN if w.0 != 0 => window::open_updates(),
             MSG_OPEN => {
                 window::open(Page::Home);
@@ -529,6 +535,7 @@ unsafe extern "system" fn main_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
             }
             MSG_QUIT | WM_ENDSESSION if m == MSG_QUIT || w.0 != 0 => {
                 window::close();
+                signal::closing();
                 tray(h, NIM_DELETE);
                 if m == WM_ENDSESSION {
                     // Windows is shutting down and will not wait for the normal exit.
@@ -540,6 +547,7 @@ unsafe extern "system" fn main_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
             }
             // The taskbar was restarted: put the icon back.
             x if x == TASKBAR.load(Relaxed) && x != 0 => tray(h, NIM_ADD),
+            x if signal::asked(x) => signal::state(),
             _ => return DefWindowProcW(h, m, w, l),
         }
     }

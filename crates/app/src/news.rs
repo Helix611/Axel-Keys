@@ -13,6 +13,14 @@ struct Version {
 /// The newest first.
 const ALL: &[Version] = &[
     Version {
+        number: "1.9.4",
+        added: &[
+            ("Работает с Atoll: островок вверху экрана показывает, что слово исправлено. Atoll ставится отдельно", "Works with Atoll: the island at the top of the screen shows that a word was corrected. Atoll is installed separately"),
+            ("Сам текст в Atoll не передаётся, а выключить это можно на вкладке «Общие»", "The text itself is not passed to Atoll, and you can switch this off on the General tab"),
+        ],
+        fixed: &[],
+    },
+    Version {
         number: "1.9.3",
         added: &[
             ("На вкладке «Программы» рядом с названием виден значок программы", "The Programs tab shows each program's icon beside its name"),

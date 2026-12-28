@@ -389,6 +389,9 @@ impl Pages {
             if switched {
                 crate::switched();
             }
+            if set.atoll != old.atoll {
+                crate::signal::switched(set.atoll);
+            }
             if apps {
                 probe::refresh(false);
             }
@@ -1022,6 +1025,9 @@ impl Pages {
         k.end(ui, c);
         let mut folds = std::mem::take(&mut self.folds);
         let f = &mut folds;
+        section(ui, c, f, "atoll", '\u{E71B}', tr("Работает с Atoll", "Works with Atoll"), tr("Исправления видны на островке вверху экрана", "Corrections show on the island at the top of the screen"), |ui, k| {
+            atoll(ui, k, set)
+        });
         let was_open = f.open == Some("about");
         let about_y = c.y;
         section(ui, c, f, "about", '\u{E946}', tr("О программе", "About"), concat!("Axel Keys ", env!("CARGO_PKG_VERSION")), |ui, k| {
@@ -1151,6 +1157,38 @@ impl Pages {
 }
 
 // ----- pages without their own state -----
+
+/// The island of another author that shows our corrections, see `signal.rs`.
+fn atoll(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
+    use crate::signal;
+    k.toggle(
+        ui,
+        tr("Показывать исправления на островке", "Show corrections on the island"),
+        tr(
+            "Передаётся только номер: что исправлено (опечатка, раскладка, пробел или другое) и включена ли помощь. Сам текст не передаётся",
+            "Only a number is passed on: what was corrected (a slip, the layout, a space or other) and whether the help is on. Never the text",
+        ),
+        &mut set.atoll,
+    );
+    let (site, channel) = (tr("Сайт", "Website"), "Telegram");
+    let (a, b) = (ui.button_width(site), ui.button_width(channel));
+    let r = k.row(
+        ui,
+        "Atoll",
+        tr(
+            "Бесплатный островок для Windows: музыка, таймеры, уведомления. Автор Fuwni. Ставится отдельно",
+            "A free island for Windows: music, timers, notifications. By Fuwni. Installed separately",
+        ),
+        a + b + 8.0,
+    );
+    let y = r.y + r.h / 2.0;
+    if ui.button(id("atoll site"), r.right() - a - b - 8.0, y, site, false) {
+        setup::open_url(signal::SITE);
+    }
+    if ui.button(id("atoll channel"), r.right() - b, y, channel, false) {
+        setup::open_url(signal::CHANNEL);
+    }
+}
 
 fn sounds(ui: &mut Ui, c: &mut Col, set: &mut Settings) {
     title(ui, c, tr("Звуки", "Sounds"), "");

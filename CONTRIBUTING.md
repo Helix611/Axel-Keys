@@ -14,6 +14,8 @@
 
 Задумали что-то большое или новую модель? Сначала опишите идею в [Issues](https://github.com/axelsadovv/Axel-Keys/issues), чтобы не работать зря.
 
+Хотите не менять Axel Keys, а подключить к ней свою программу? Условия и описание сигнала в [INTEGRATIONS.md](INTEGRATIONS.md).
+
 ## Что проверять
 
 | Что вы меняли | Что запустить |
@@ -114,6 +116,8 @@ Help is welcome from Windows and Linux alike. Only the author can change `main`.
 
 1. **Fork** the [repository](https://github.com/axelsadovv/Axel-Keys), clone your fork and make a branch. The models are included.
 2. Make one change, check it, push the branch and open a pull request. For big ideas or a new model, open an [issue](https://github.com/axelsadovv/Axel-Keys/issues) first.
+
+To connect a program of your own instead of changing Axel Keys, see [INTEGRATIONS.md](INTEGRATIONS.md).
 
 **One test for everybody**
 

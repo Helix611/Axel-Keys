@@ -161,12 +161,17 @@ fn render_pages() {
                 assert_eq!(v.pages.folds.open, Some("about"));
                 assert_eq!(v.pages.page, Page::Settings);
                 v.save(out.join(format!("{name}-About.bgra")));
+                v.pages.folds.open = Some("atoll");
+                v.settle();
+                v.pages.scroll = (v.pages.height - (v.h as f32 - 40.0)).max(0.0);
+                v.settle();
+                v.save(out.join(format!("{name}-Atoll.bgra")));
                 (v.w, v.h) = (960, 640);
                 v.ui.g.resize(v.w, v.h);
                 v.pages = Pages::new(Page::Home);
                 v.pages.open_updates(&mut v.ui);
                 v.settle();
-                assert!(v.pages.scroll < 520.0, "{}", v.pages.scroll);
+                assert!(v.pages.scroll < 600.0, "{}", v.pages.scroll);
                 v.save(out.join(format!("{name}-Small.bgra")));
                 (v.w, v.h) = (w as u32, h as u32);
                 v.ui.g.resize(v.w, v.h);
@@ -552,7 +557,7 @@ fn render_pages() {
                 seen.push((n.to_string(), c));
             }
         }
-        for (page, folds) in [(Page::Text, &["typos", "signs", "words", "suggest", "undo", "learn"][..]), (Page::Keys, &[""][..]), (Page::Programs, &[""][..]), (Page::Design, &["glass", "near", "shape", "colors", "back", "motion", "look", "power", "views"][..]), (Page::Settings, &["about"][..])] {
+        for (page, folds) in [(Page::Text, &["typos", "signs", "words", "suggest", "undo", "learn"][..]), (Page::Keys, &[""][..]), (Page::Programs, &[""][..]), (Page::Design, &["glass", "near", "shape", "colors", "back", "motion", "look", "power", "views"][..]), (Page::Settings, &["atoll", "about"][..])] {
             for &fold in folds {
                 v.pages = Pages::new(page);
                 v.pages.folds.open = Some(fold);

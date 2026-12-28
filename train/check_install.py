@@ -4,7 +4,7 @@ the encrypted one of 1.7.3 and 1.7.4 gone. Each case gets a LOCALAPPDATA and APP
 then leaves the registry and the Start menu alone, and this script makes sure it did.
 Usage: python train/check_install.py AxelKeysSetup.exe target/clean/release/axelkeys.exe [model.bin]
 The model is the one given to `prep installer`, model/compact.bin unless named. Keep the unchanged old installers as target/AxelKeysSetup-1.5.{0,1,2}.exe and -1.6.0.exe, -1.7.0.exe, -1.7.1.exe, -1.7.2.exe,
--1.7.3.exe, -1.7.4.exe, -1.8.0.exe, -1.9.0.exe, -1.9.1.exe, -1.9.2.exe. It also checks that no library planted next to the setup or an installed program gets
+-1.7.3.exe, -1.7.4.exe, -1.8.0.exe, -1.9.0.exe, -1.9.1.exe, -1.9.2.exe, -1.9.3.exe. It also checks that no library planted next to the setup or an installed program gets
 into it (train/check_dlls.py), and that the setup leaves a newer installation alone.
 
 Set AXELKEYS_OLD when the old setups are not in target.
@@ -37,6 +37,7 @@ LEGACY = {
     "1.9.0": "e115d748d91b25652ef001e582b3cb02f8a6287df428ba64fea20df1f2383b77",
     "1.9.1": "cd4d8b76eee9abe60238bb27ad9d7b86019b496d6c19a897cce212b6a3e15c5f",
     "1.9.2": "a55c5a317d709c5720cc3473b58ede8543c12162e0c47528e12a53d027f59737",
+    "1.9.3": "831e0c735fad01a7415b1df76859120021ae822c82de6f90dcb009fca81e94f6",
 }
 # Where the released setups lie, `target` unless named.
 OLD = Path(os.environ.get("AXELKEYS_OLD", "target"))
@@ -60,7 +61,7 @@ def old_files(version, folder, env):
         subprocess.run([source, "--install", "--no-autostart"], env=env, check=True, timeout=90)
         assert len(list(folder.glob("model-*.axk"))) == 1
         return
-    if version in ("1.6.0", "1.7.0", "1.7.1", "1.7.2", "1.8.0", "1.9.0", "1.9.1", "1.9.2"):
+    if version in ("1.6.0", "1.7.0", "1.7.1", "1.7.2", "1.8.0", "1.9.0", "1.9.1", "1.9.2", "1.9.3"):
         # Our own setup: into a LOCALAPPDATA of its own it leaves registry and shortcuts alone.
         subprocess.run([source, "--install", "--no-autostart"], env=env, check=True, timeout=90)
         assert digest(folder / MODEL) == MODEL_HASH

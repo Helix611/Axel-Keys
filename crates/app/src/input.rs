@@ -815,6 +815,7 @@ impl Input {
             d.saved += (edit.delete + edit.insert.chars().count()) as u32;
         }
         let after = self.t.text().chars().count() - fix.text.chars().count();
+        crate::signal::fixed(fix.kind);
         s.overlay.send(Show::Fixed { now: fix.text, after });
         self.typed();
     }
@@ -1508,6 +1509,8 @@ impl Input {
             d.fixed += 1;
             // Retyping by hand: delete back to the mistake and type the rest again.
             d.saved += (edit.delete + edit.insert.chars().count()) as u32;
+            drop(st);
+            crate::signal::fixed(fix.kind);
         }
         // A message that is sent takes its word away before anything could shine on it.
         if !matches!(sep, Sep::Enter) {
@@ -1615,6 +1618,8 @@ impl Input {
             let d = stats.today();
             d.fixed += 1;
             d.saved += self.t.last.as_ref().map_or(0, |a| a.saved);
+            drop(stats);
+            crate::signal::fixed(fix.kind);
         }
         s.overlay.send(Show::Fixed { now: fix.text.clone(), after: 1 });
         self.typed();

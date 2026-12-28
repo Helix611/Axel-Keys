@@ -177,6 +177,8 @@ pub struct Settings {
     /// The combination that turns the last word or the selection into capitals and back.
     pub caps_hotkey: Option<crate::hotkey::Chord>,
     pub layout_key: LayoutKey,
+    /// The island of Atoll is told that something was corrected: a number, never the text.
+    pub atoll: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -241,6 +243,7 @@ impl Default for Settings {
             game_overlay: false,
             caps_hotkey: None,
             layout_key: LayoutKey::Off,
+            atoll: true,
         }
     }
 }

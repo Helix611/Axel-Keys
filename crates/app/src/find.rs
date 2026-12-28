@@ -128,6 +128,8 @@ pub const ALL: &[Entry] = &[
     row(Page::Home, "", ("Поделиться", "Share"), "карточка, сколько исправлено, статистика, картинка, share, stats, picture"),
     entry(Prg, "", ("Программы и игры", "Programs and games"), ("Игры", "Games"), NONE, "отключить в игре, выключить в играх, не работать в программе, исключения, список программ, только звук в игре, дота, кс, cs2, телеграм, telegram, редактор кода, терминал, приложения, apps, games, exclude, disable in game"),
     entry(Prg, "", ("Работать на полном экране", "Work in full screen"), ("Работать на полном экране", "Work in full screen"), ("Программы", "Programs"), "весь экран, фулскрин, не работает в полном экране, fullscreen"),
+    // Atoll.
+    entry(Set, "atoll", ("Работает с Atoll", "Works with Atoll"), ("Показывать исправления на островке", "Show corrections on the island"), ("Работает с Atoll", "Works with Atoll"), "атолл, островок, динамический остров, остров сверху, показывать исправления, atoll, dynamic island, island"),
     // About.
     entry(Set, "about", ("Проверить обновления", "Check for updates"), ("Проверить обновления", "Check for updates"), NONE, "обновить программу, новая версия, какая версия, update, upgrade, version"),
     row(Set, "about", ("Настроить под себя", "Set it up for me"), "первые вопросы, мастер настройки, настроить заново, пройти опрос, setup wizard, questions"),
