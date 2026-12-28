@@ -116,3 +116,16 @@ pub fn take_colour(row:u8)->Option<[u8;3]>{
     COLOUR.lock().ok()?.take_if(|(key,_)|*key==row).map(|(_,v)|v)
 }
 pub fn pick_colour(row:u8,_:[u8;3]){crate::ipc::action(10+row);}
+
+/// Which part of the picture, across and down, fills a window when the rest is cut off.
+pub fn cover(window: (u32, u32), picture: (u32, u32)) -> [f32; 2] {
+    let k = (window.0 as f32 * picture.1 as f32) / (window.1.max(1) as f32 * picture.0.max(1) as f32);
+    if k > 1.0 { [1.0, 1.0 / k] } else { [k, 1.0] }
+}
+
+/// The level of detail to draw with: at least the one that does not flicker at this size, and up to
+/// six halvings of blur.
+pub fn level(window: (u32, u32), picture: (u32, u32), blur: f32) -> f32 {
+    let shrunk = picture.0 as f32 * cover(window, picture)[0] / window.0.max(1) as f32;
+    (blur.clamp(0.0, 1.0) * 6.0).max(shrunk.max(1.0).log2())
+}

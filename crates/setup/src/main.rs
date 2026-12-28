@@ -6,11 +6,20 @@
 // The window looks as the program does: these are the program's own files, which use more of
 // themselves there than here.
 #[allow(dead_code)]
+#[path = "../../app/src/areas.rs"]
+mod areas;
+#[allow(dead_code)]
 #[path = "../../app/src/backdrop.rs"]
 mod backdrop;
 #[allow(dead_code)]
 #[path = "../../app/src/gfx.rs"]
 mod gfx;
+#[allow(dead_code)]
+#[path = "../../app/src/paint.rs"]
+mod paint;
+#[allow(dead_code)]
+#[path = "../../app/src/skin.rs"]
+mod skin;
 #[allow(dead_code)]
 #[path = "../../app/src/text.rs"]
 mod text;

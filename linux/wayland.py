@@ -67,8 +67,14 @@ class Desk:
                 self.field = event.source
             elif self.field is not None and event.source == self.field:
                 self.field = None
-        else:
-            self.field = None if event.type.startswith('window:deactivate') else self.field
+        elif event.type.startswith('window:deactivate') and self.field is not None:
+            # A window of another program may tell of its leaving after the field of the new one has
+            # told of itself. `look` asks every time whether the field still has the keyboard.
+            try:
+                if event.source.get_application() == self.field.get_application():
+                    self.field = None
+            except GLib.Error:
+                self.field = None
         self.checked = 0
 
     def look(self):

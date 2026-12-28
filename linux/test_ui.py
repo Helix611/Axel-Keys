@@ -31,11 +31,11 @@ def run(folder):
         s.counters(20555, (5, 1, 2, 12))
         counts = [frame(s)]
         assert s.state[0][2:6] == b'AK18'
-        for i in range(1, 5):
+        for i in range(1, 8):
             counts.append(click(s, 100, 161+i*44))
             frame(s, 680, 500, 0, -3)
-        assert len(set(counts)) == 5
-        print('pages (home, trainer, text, sounds, settings):', counts)
+        assert len(set(counts)) == 8, counts
+        print('pages (home, training, correction, keys, sounds, programs, interface, general):', counts)
         assert s.drill['scale'] == 1
         frame(s, key=-1002)
         assert s.state[0][412] == 1
@@ -89,6 +89,23 @@ def run(folder):
             s.close()
         assert s.p.returncode == 0
     print('IPC OK')
+    # Files of earlier versions and a damaged look must load: the economy mode, on from the start up
+    # to 1.9.1, is switched off once, and only there.
+    raw[185], raw[407] = 0, 1
+    old = dict(scalars=bytes(raw).hex(), lists=lists)
+    for config, eco in [(old, 0), (dict(old, version=3), 0), (dict(old, version=4), 1),
+                        (dict(old, version=4, look=7), 1),
+                        (dict(old, version=4, look=dict(skin=dict(bend='x', edge=1e300), views={'a': 1})), 1)]:
+        path.write_text(json.dumps(config))
+        s = screen.Screen(path, True)
+        try:
+            frame(s)
+            assert s.state[1] == lists and s.state[0][407] == eco
+            assert s.look['skin']['edge'] <= 60 and s.look['views'] == []
+        finally:
+            s.close()
+        assert s.p.returncode == 0
+    print('old and damaged settings OK')
     raw[407]=0
     screen.save(path,raw,lists)
     s=screen.Screen(path,True)

@@ -27,11 +27,14 @@ def check():
     if trial.returncode or not trial.stdout.startswith(b'READY\n'):
         raise SystemExit('Sandbox unavailable. Check bubblewrap, user namespaces and binary architecture.')
     from screen import Screen
-    from soft_render import Renderer
     ui=Screen(path=None,trace=True)
     try:
-        renderer=Renderer();frame=renderer.draw(*ui.frame(),raw=ui.state[0])
-        if not renderer.atlas or len(set(frame.get_data()))<20:raise SystemExit('Empty frame')
+        data,atlas,*rest=ui.frame()
+        if ui.picture:shown=ui.picture[:]
+        else:
+            from soft_render import Renderer
+            shown=bytes(Renderer().draw(data,atlas,*rest,raw=ui.state[0]).get_data())
+        if not atlas or len(set(shown))<20:raise SystemExit('Empty frame')
     finally:ui.close()
     print('GTK3, IBus, Cairo, bubblewrap, Rust model and UI: OK')
 

@@ -39,7 +39,7 @@
   "tune": true,
   "theme": "Dark",
   "lang": "Auto",
-  "eco": true,
+  "eco": false,
   "effect": "Aurora",
   "effect_speed": 1.5,
   "effect_bright": 0.8,

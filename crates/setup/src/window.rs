@@ -333,12 +333,11 @@ fn open() -> Option<Win> {
         SCALE.set(k);
         let mut c = RECT::default();
         let _ = GetClientRect(h, &mut c);
-        let Some(mut g) = Gfx::new(h.0 as isize, hinst.0 as isize, c.right as u32, c.bottom as u32, false) else {
+        let Some(g) = Gfx::new(h.0 as isize, hinst.0 as isize, c.right as u32, c.bottom as u32, false) else {
             let _ = DestroyWindow(h);
             return None;
         };
         // Without a graphics card the background is drawn simpler, as in the program.
-        g.set_coarse(g.software());
         INBOX.with(|i| *i.borrow_mut() = Inbox { last: Some(Instant::now()), ..Default::default() });
         let mut win = Win { w: h, ui: Ui::new(g, k, 0.0, false), page: Page::new(), frame: Instant::now(), covered: false };
         // The first picture is ready before the window appears.

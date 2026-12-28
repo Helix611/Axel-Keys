@@ -13,6 +13,19 @@ struct Version {
 /// The newest first.
 const ALL: &[Version] = &[
     Version {
+        number: "1.9.2",
+        added: &[
+            ("Новое жидкое стекло: кромка преломляет фон, как настоящая. Можно вернуть прежнее или выключить совсем", "New liquid glass: its edge bends the background like a real one. The old glass can be brought back, or all of it switched off"),
+            ("Вкладка «Интерфейс»: стекло, подсветка у мыши, форма, цвета, фон, движение и свои виды, которыми можно поделиться", "The Interface tab: glass, light at the pointer, shape, colours, background, movement, and looks of your own to share"),
+            ("Настройки разложены по вкладкам: исправление, клавиши, звуки, программы, интерфейс, общие", "Settings are sorted into tabs: correction, keys, sounds, programs, interface, general"),
+            ("В Linux то же стекло и те же анимации", "Linux has the same glass and the same animations"),
+        ],
+        fixed: &[
+            ("Без видеокарты окно рисуется в несколько раз быстрее", "Without a graphics card the window is drawn several times faster"),
+            ("Неподвижное окно больше не нагружает компьютер", "A window that stands still no longer keeps the computer busy"),
+        ],
+    },
+    Version {
         number: "1.9.1",
         added: &[],
         fixed: &[
@@ -316,13 +329,14 @@ impl News {
             self.laid = Some((key, lay(ui, view.w)));
         }
         let Some((_, blocks)) = &self.laid else { return open };
-        let tall: f32 = blocks.iter().map(|b| b.height + 6.0).sum();
+        let tall: f32 = 12.0 + blocks.iter().map(|b| b.height + 6.0).sum::<f32>();
         let room = (tall - view.h).max(0.0);
         self.scroll = (self.scroll - ui.e.wheel * 90.0).clamp(0.0, room);
         let sc = ui.spring_from(id("news scroll"), self.scroll, 600.0, self.scroll);
 
-        ui.clip = view;
-        let mut top = view.y - sc;
+        // The edges melt away: only above and below, not at the sides.
+        ui.clip = rect(view.x - 16.0, view.y, view.w + 32.0, view.h);
+        let mut top = view.y + 12.0 - sc;
         for (i, (v, b)) in ALL.iter().zip(blocks).enumerate() {
             let now = v.number == env!("CARGO_PKG_VERSION");
             if top + b.height >= view.y && top <= view.bottom() {

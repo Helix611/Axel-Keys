@@ -170,10 +170,10 @@ def exercise(root, advanced):
         check('запуск без захвата ввода', bus.name(), orig)
         if advanced:
             w.load_photo(BASE/'axel.png');w.refresh(0,0,0,0,0)
-            check('свой фон', w.renderer.photo is not None and w.picture_path.is_file())
+            check('свой фон', w.photo and w.picture_path.is_file())
             check('права изображения',w.picture_path.stat().st_mode&0o777,0o600)
             w.action(4);w.refresh(0,0,0,0,0)
-            check('удаление фона',w.renderer.photo is None and not w.picture_path.exists())
+            check('удаление фона',not w.photo and not w.picture_path.exists())
             check('команды не попали в настройки',w.screen.state[0][84],0)
         yield from toggle(True)
         external.show_all()

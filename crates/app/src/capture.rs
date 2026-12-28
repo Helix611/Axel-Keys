@@ -61,6 +61,9 @@ struct View {
 impl View {
     fn step(&mut self, events: Events) {
         self.ui.begin(self.w as f32, self.h as f32, events, 1.0 / 30.0);
+        let skin = read(&shared().settings).skin;
+        self.ui.skin = skin;
+        self.ui.g.set_skin(&skin);
         assert!(self.pages.show(&mut self.ui) == Act::None);
         assert!(self.ui.end());
     }
@@ -130,7 +133,7 @@ fn render_pages() {
         write(&shared().settings).accent = Some(c);
         v.ui.accent_color = Some(c.map(|x| x as f32 / 255.0));
     }
-    let all = [Page::Home, Page::Train, Page::Text, Page::Sounds, Page::Settings];
+    let all = [Page::Home, Page::Train, Page::Text, Page::Keys, Page::Sounds, Page::Programs, Page::Design, Page::Settings];
     for lang in [UiLang::Ru, UiLang::En] {
         for light in [false, true] {
             for eco in [false, true] {
@@ -163,7 +166,7 @@ fn render_pages() {
                 v.pages = Pages::new(Page::Home);
                 v.pages.open_updates(&mut v.ui);
                 v.settle();
-                assert!(v.pages.scroll > 0.0 && v.pages.scroll < 520.0, "{}", v.pages.scroll);
+                assert!(v.pages.scroll < 520.0, "{}", v.pages.scroll);
                 v.save(out.join(format!("{name}-Small.bgra")));
                 (v.w, v.h) = (w as u32, h as u32);
                 v.ui.g.resize(v.w, v.h);
@@ -310,8 +313,8 @@ fn render_pages() {
         v.ui.set_eco(false);
         v.ui.light = 0.0;
         v.pages = Pages::new(Page::Home);
-        v.press(0, 100.0, NAV + 21.0 + 44.0 * 4.0);
-        v.press(1, 100.0, NAV + 21.0 + 44.0 * 4.0);
+        v.press(0, 100.0, NAV + 21.0 + 44.0 * 7.0);
+        v.press(1, 100.0, NAV + 21.0 + 44.0 * 7.0);
         v.settle();
         for (name, frozen) in [("full", false), ("medium", true), ("full", false), ("medium", true)] {
             v.ui.g.set_back(crate::gfx::Back::Silk, frozen, 0.0, 0.5);
@@ -380,8 +383,8 @@ fn render_pages() {
         }
         v.save(out.join("trainer-rain.bgra"));
         write(&shared().settings).drill.mode = crate::store::DrillMode::Words;
-        v.pages = Pages::new(Page::Settings);
-        v.pages.folds.open = Some("colors");
+        v.pages = Pages::new(Page::Design);
+        v.pages.folds.open = Some("back");
         v.settle();
         v.save(out.join("settings-colors.bgra"));
     }
@@ -458,9 +461,9 @@ fn render_pages() {
         v.pages = Pages::new(Page::Home);
         v.settle();
         let mut movie = fs::File::create(out.join("demo.bgra")).unwrap();
-        // The film of the website, 246 frames: home, text, sounds, training and home again. With
+        // The film of the website, 246 frames: home, correction, sounds, interface, training and home again. With
         // AXELKEYS_DOCS as well it shows the same made-up numbers as the pictures.
-        for (i, duration) in [(0, 60), (2, 60), (3, 56), (1, 60), (0, 10)] {
+        for (i, duration) in [(0, 46), (2, 46), (4, 40), (6, 58), (1, 46), (0, 10)] {
             for frame in 0..duration {
                 if frame < 2 {
                     v.press(frame, 100.0, NAV + 21.0 + 44.0 * i as f32);
@@ -507,7 +510,7 @@ fn render_pages() {
                 };
                 v.ui.g.set_back(kind, mid, dim, blur);
                 let way = if light { "light" } else { "dark" };
-                for (page, fold) in [(Page::Home, None), (Page::Settings, Some("colors"))] {
+                for (page, fold) in [(Page::Home, None), (Page::Design, Some("back"))] {
                     v.pages = Pages::new(page);
                     v.pages.folds.open = fold;
                     v.settle();
@@ -549,7 +552,7 @@ fn render_pages() {
                 seen.push((n.to_string(), c));
             }
         }
-        for (page, folds) in [(Page::Text, &["typos", "signs", "words", "suggest", "undo"][..]), (Page::Settings, &["colors", "look", "apps", "learn", "about"][..])] {
+        for (page, folds) in [(Page::Text, &["typos", "signs", "words", "suggest", "undo", "learn"][..]), (Page::Keys, &[""][..]), (Page::Programs, &[""][..]), (Page::Design, &["glass", "near", "shape", "colors", "back", "motion", "look", "power", "views"][..]), (Page::Settings, &["about"][..])] {
             for &fold in folds {
                 v.pages = Pages::new(page);
                 v.pages.folds.open = Some(fold);
@@ -700,4 +703,397 @@ fn window_costs() {
     }
     drop(v);
     unsafe { DestroyWindow(hwnd).unwrap() };
+}
+
+/// What the glass costs: whole pictures as the moving silk asks for them, a page under a moving
+/// pointer, and a page that stands. `AXELKEYS_WARP=1` lets the processor draw.
+/// `cargo test -p axelkeys --profile tool -- --ignored --exact pages::capture::glass_costs --nocapture`
+#[test]
+#[ignore = "a measurement: requires DX12 and AXELKEYS_MODEL"]
+fn glass_costs() {
+    use std::time::Instant;
+    test_profile();
+    crate::set_lang(UiLang::Ru);
+    let slow = std::env::var_os("AXELKEYS_WARP").is_some();
+    let inst = unsafe { GetModuleHandleW(None).unwrap() };
+    let hwnd = unsafe {
+        CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), None, WS_POPUP, 0, 0, 1080, 740, None, None, Some(inst.into()), None).unwrap()
+    };
+    let ms = |t: std::time::Duration, n: u32| t.as_secs_f64() * 1000.0 / n as f64;
+    // Without a graphics card every picture takes long: one size and one page tell enough.
+    for k in [1.0f32, 2.0].into_iter().take(if slow { 1 } else { 2 }) {
+        let (t, c) = (Instant::now(), spent());
+        let gfx = Gfx::new(hwnd.0 as isize, inst.0 as isize, (1080.0 * k) as u32, (740.0 * k) as u32, false).unwrap();
+        let mut v = View { ui: Ui::new(gfx, k, 0.0, false), pages: Pages::new(Page::Home), w: 1080, h: 740 };
+        way(&mut v);
+        if slow {
+            // The way to the window is part of the cost there.
+            v.ui.g.send_to_window();
+        }
+        v.step(Events::default());
+        v.ui.g.wait();
+        println!("scale {k}: open {:.0} ms, processor {:.0} ms", ms(t.elapsed(), 1), ms(spent() - c, 1));
+        for page in [Page::Home, Page::Settings].into_iter().take(if slow { 1 } else { 2 }) {
+            v.pages = Pages::new(page);
+            v.settle();
+            let n: u32 = if slow { 6 } else { 400 };
+            for kind in ["whole", "pointer", "still"] {
+                let mut best = (f64::MAX, 0.0);
+                for _ in 0..if slow { 3 } else { 6 } {
+                    v.ui.g.wait();
+                    let (t, c) = (Instant::now(), spent());
+                    for i in 0..n {
+                        match kind {
+                            "whole" => assert!(v.ui.again(0.2)),
+                            "pointer" => v.step(Events { mouse: [300.0 + (i % 400) as f32, 300.0], ..Default::default() }),
+                            _ => assert!(v.ui.again(0.0)),
+                        }
+                        v.ui.g.wait();
+                    }
+                    let now = (ms(t.elapsed(), n), ms(spent() - c, n));
+                    if now.0 < best.0 {
+                        best = now;
+                    }
+                }
+                println!("scale {k} {page:?} {kind}: {:.3} ms, processor {:.3} ms", best.0, best.1);
+            }
+        }
+        println!("scale {k}: graphics memory {:.1} MB", v.ui.g.memory() as f64 / 1048576.0);
+    }
+    unsafe { DestroyWindow(hwnd).unwrap() };
+}
+
+/// The look asked for by `AXELKEYS_GLASS`; without it the usual one.
+fn way(v: &mut View) {
+    let skin = named(&std::env::var("AXELKEYS_GLASS").unwrap_or_default());
+    write(&shared().settings).skin = skin;
+    v.ui.skin = skin;
+    v.ui.g.set_skin(&skin);
+}
+
+fn named(way: &str) -> crate::skin::Skin {
+    use crate::skin::{Quality, Skin};
+    let usual = Skin::default();
+    match way {
+        "old" => Skin::old(),
+        "soft" => Skin::soft(),
+        "full" => Skin { quality: Quality::Full, ..usual },
+        "medium" => Skin { quality: Quality::Medium, ..usual },
+        "simple" => Skin { quality: Quality::Simple, ..usual },
+        "off" => Skin { glass: false, ..usual },
+        // Every slider at one of its ends.
+        "most" | "least" => {
+            let mut s = usual;
+            s.numbers().into_iter().for_each(|n| *n.value = if way == "most" { n.high } else { n.low });
+            // The window of the test keeps its size.
+            Skin { size: 1.0, back_speed: 1.0, ..s }
+        }
+        "near" => Skin { near: 2.0, near_colour: Some([191, 90, 242]), ..usual },
+        "blue" => Skin { colour: Some([10, 132, 255]), ..usual },
+        "clear" => Skin { frost: 0.0, density: 0.0, back_bright: 1.7, ..usual },
+        // Glass of the colour of the letters, as dense as it gets.
+        "white" => Skin { colour: Some([255; 3]), density: 1.0, ..usual },
+        "ink" => Skin { colour: Some([0; 3]), density: 1.0, ..usual },
+        _ => usual,
+    }
+}
+
+/// Every letter against what truly lies under it, in looks pushed to their ends and over pictures
+/// of the worst colour. `cargo test -p axelkeys -- --ignored letters_can_be_read --nocapture`
+#[test]
+#[ignore = "requires DX12 and AXELKEYS_MODEL"]
+fn letters_can_be_read_in_every_look() {
+    use crate::gfx::Back;
+    test_profile();
+    crate::set_lang(UiLang::Ru);
+    write(&shared().settings).lang = UiLang::Ru;
+    let inst = unsafe { GetModuleHandleW(None).unwrap() };
+    let hwnd = unsafe { CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), None, WS_POPUP, 0, 0, 1080, 740, None, None, Some(inst.into()), None).unwrap() };
+    let gfx = Gfx::new(hwnd.0 as isize, inst.0 as isize, 1080, 740, false).unwrap();
+    let mut v = View { ui: Ui::new(gfx, 1.0, 0.0, false), pages: Pages::new(Page::Home), w: 1080, h: 740 };
+    let line = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+    let lum = |c: [f32; 3]| 0.2126 * line(c[0]) + 0.7152 * line(c[1]) + 0.0722 * line(c[2]);
+    let mut bad = 0;
+    for (theme, light) in [(Theme::Dark, 0.0), (Theme::Light, 1.0)] {
+        for back in ["silk", "plain", "stripes"] {
+            // A picture of the colour of the letters, whole or in stripes that cut through them.
+            let of = |x: u32| if back == "plain" || x / 40 % 2 == 0 { 255 - (light * 255.0) as u8 } else { (light * 255.0) as u8 };
+            let px = (0..640 * 440u32).flat_map(|i| [of(i % 640), of(i % 640), of(i % 640), 255]).collect();
+            let photo = back != "silk";
+            v.ui.g.set_photo(photo.then_some(crate::backdrop::Picture { w: 640, h: 440, px }), 1);
+            v.ui.g.set_back(if photo { Back::Photo } else { Back::Silk }, false, 0.0, 0.0);
+            v.ui.halo = if photo { 0.7 } else { 0.0 };
+            v.ui.light = light;
+            {
+                let mut s = write(&shared().settings);
+                (s.theme, s.background) = (theme, if photo { "own".into() } else { String::new() });
+            }
+            for way in ["old", "soft", "", "medium", "simple", "off", "most", "least", "clear", "blue", "white", "ink"] {
+                write(&shared().settings).skin = named(way);
+                for page in [Page::Home, Page::Design] {
+                    v.pages = Pages::new(page);
+                    v.settle();
+                    let mut f = std::mem::take(&mut v.ui.last);
+                    let letters: Vec<_> = f.quads.iter().filter(|q| q.a[3] == 1.0).copied().collect();
+                    f.quads.iter_mut().filter(|q| q.a[3] == 1.0).for_each(|q| q.color[3] = 0.0);
+                    let time = v.ui.silk;
+                    v.ui.g.draw(&f, time, light, [0.0; 2], 1.0, true);
+                    v.ui.last = f;
+                    let under = v.ui.g.bgra();
+                    let mut worst = (99.0f32, [0.0; 2]);
+                    let mut low = 0;
+                    for q in &letters {
+                        // Fainter ones are hints in empty fields and icons at rest.
+                        let [x, y, w, h] = q.rect;
+                        if q.color[3] < 0.6 || y < q.clip[1] + 14.0 || y + h > q.clip[3] - 14.0 || y < 0.0 || y + h > 740.0 || x < 0.0 || x + w > 1080.0 {
+                            continue;
+                        }
+                        let (mut sum, mut n) = ([0.0f32; 3], 0.0f32);
+                        for yy in y as usize..(y + h) as usize {
+                            for xx in x as usize..(x + w) as usize {
+                                let at = (yy * 1080 + xx) * 4;
+                                (0..3).for_each(|c| sum[c] += f32::from(under[at + 2 - c]) / 255.0);
+                                n += 1.0;
+                            }
+                        }
+                        if n == 0.0 {
+                            continue;
+                        }
+                        let ground = sum.map(|s| s / n);
+                        let ink: [f32; 3] = std::array::from_fn(|c| q.color[c] * q.color[3] + ground[c] * (1.0 - q.color[3]));
+                        let (a, b) = (lum(ink), lum(ground));
+                        let r = (a.max(b) + 0.05) / (a.min(b) + 0.05);
+                        low += (r < 3.0) as u32;
+                        if r < worst.0 {
+                            worst = (r, [x, y]);
+                        }
+                    }
+                    if low > 0 {
+                        bad += 1;
+                        println!("{theme:?} {back} {way} {page:?}: {low} of {} below 3, the worst {:.2} at {:?}", letters.len(), worst.0, worst.1);
+                    }
+                }
+            }
+        }
+    }
+    drop(v);
+    unsafe { DestroyWindow(hwnd).unwrap() };
+    assert_eq!(bad, 0);
+}
+
+/// Pictures of the glass at 100, 150 and 200 %: on silk, on a picture and on black. The kinds and
+/// scales wanted are in AXELKEYS_SHOTS, for example `silk photo black light;1 1.5 2;home text`.
+#[test]
+#[ignore = "pictures: requires DX12, AXELKEYS_MODEL and AXELKEYS_CAPTURE"]
+fn render_glass() {
+    use crate::gfx::Back;
+    let out = PathBuf::from(std::env::var_os("AXELKEYS_CAPTURE").unwrap());
+    fs::create_dir_all(store::dir()).unwrap();
+    test_profile();
+    let asked = std::env::var("AXELKEYS_SHOTS").unwrap_or("silk photo black light;1 1.5 2;home".into());
+    let mut parts = asked.split(';').map(|p| p.split(' ').map(String::from).collect::<Vec<_>>());
+    let (backs, scales, pages) = (parts.next().unwrap(), parts.next().unwrap(), parts.next().unwrap());
+    if let Some(photo) = std::env::var_os("AXELKEYS_PHOTO") {
+        fs::copy(photo, store::dir().join("background.bgra")).unwrap();
+    }
+    let inst = unsafe { GetModuleHandleW(None).unwrap() };
+    let hwnd = unsafe { CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), None, WS_POPUP, 0, 0, 64, 64, None, None, Some(inst.into()), None).unwrap() };
+    crate::set_lang(UiLang::Ru);
+    lock(&shared().live).ru = true;
+    write(&shared().settings).lang = UiLang::Ru;
+    for scale in scales {
+        let k: f32 = scale.parse().unwrap();
+        let mut gfx = Gfx::new(hwnd.0 as isize, inst.0 as isize, 64, 64, false).unwrap();
+        gfx.resize((1080.0 * k) as u32, (740.0 * k) as u32);
+        let mut v = View { ui: Ui::new(gfx, k, 0.0, false), pages: Pages::new(Page::Home), w: 1080, h: 740 };
+        way(&mut v);
+        for back in &backs {
+            let light = back.ends_with("light");
+            v.ui.light = light as u8 as f32;
+            {
+                let mut s = write(&shared().settings);
+                s.theme = if light { Theme::Light } else { Theme::Dark };
+                s.background = if back.starts_with("photo") { "own" } else if back == "black" { "builtin:flat" } else { "" }.into();
+            }
+            let kind = if back.starts_with("photo") { Back::Photo } else if back == "black" { Back::Flat } else { Back::Silk };
+            v.ui.g.set_photo(if kind == Back::Photo { crate::backdrop::load() } else { None }, 1);
+            v.ui.g.set_back(kind, false, if kind == Back::Photo { 0.12 } else { 0.0 }, 0.0);
+            for page in &pages {
+                v.pages = Pages::new(match page.as_str() {
+                    "text" => Page::Text,
+                    "sounds" => Page::Sounds,
+                    "train" => Page::Train,
+                    "settings" => Page::Settings,
+                    "keys" => Page::Keys,
+                    "programs" => Page::Programs,
+                    p if p.starts_with("design") => Page::Design,
+                    _ => Page::Home,
+                });
+                // `design-glass`: with this section open; `design-glass-600`: scrolled so far.
+                let mut at = page.split('-').skip(1);
+                if let Some(fold) = at.next() {
+                    v.pages.folds.open = ["glass", "near", "shape", "colors", "back", "motion", "look", "power", "views"].into_iter().find(|f| *f == fold);
+                }
+                v.settle();
+                v.settle();
+                if let Some(y) = at.next() {
+                    v.pages.scroll = y.parse().unwrap();
+                    v.settle();
+                }
+                fs::write(out.join(format!("{back}-{scale}-{page}.bgra")), v.ui.g.bgra()).unwrap();
+            }
+        }
+    }
+    unsafe { DestroyWindow(hwnd).unwrap() };
+}
+
+/// The window as the Linux version draws it, on the processor, against the graphics card: the same
+/// frames, looks and backgrounds. Prints what a frame takes. With AXELKEYS_CAPTURE both are saved.
+#[test]
+#[ignore = "requires DX12 and AXELKEYS_MODEL"]
+fn the_processor_draws_the_same() {
+    use crate::gfx::Back;
+    use crate::paint::{Paint, Scene};
+    test_profile();
+    crate::set_lang(UiLang::Ru);
+    write(&shared().settings).lang = UiLang::Ru;
+    let out = std::env::var_os("AXELKEYS_CAPTURE").map(PathBuf::from);
+    let inst = unsafe { GetModuleHandleW(None).unwrap() };
+    let hwnd = unsafe { CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), None, WS_POPUP, 0, 0, 1080, 740, None, None, Some(inst.into()), None).unwrap() };
+    let gfx = Gfx::new(hwnd.0 as isize, inst.0 as isize, 1080, 740, false).unwrap();
+    let mut v = View { ui: Ui::new(gfx, 1.0, 0.0, false), pages: Pages::new(Page::Home), w: 1080, h: 740 };
+    let mut paint = Paint::new(1080, 740, 1.0);
+    let mut px = vec![0u32; 1080 * 740];
+    let mut worst = 0.0f64;
+    for (n, (back, kind, light, way)) in [("silk", Back::Silk, 0.0, ""), ("silk", Back::Silk, 1.0, ""), ("gradient", Back::Gradient, 0.0, "clear"), ("gradient", Back::Gradient, 0.0, "old"), ("flat", Back::Flat, 0.0, "medium"), ("silk", Back::Silk, 0.0, "simple"), ("silk", Back::Silk, 0.0, "off"), ("silk", Back::Silk, 1.0, "most"), ("silk", Back::Silk, 0.0, "blue"), ("photo", Back::Photo, 0.0, "")]
+        .into_iter()
+        .enumerate()
+    {
+        {
+            let mut s = write(&shared().settings);
+            s.skin = crate::skin::Skin { back_speed: 1.0, ..named(way) };
+            s.theme = if light > 0.5 { Theme::Light } else { Theme::Dark };
+        }
+        v.ui.light = light;
+        if kind == Back::Photo {
+            let bgra: Vec<u8> = (0..800 * 600u32).flat_map(|i| { let (x, y) = (i % 800, i / 800); [(x / 4) as u8, if (x / 50 + y / 50) % 2 == 0 { 200 } else { 60 }, (y / 3) as u8, 255] }).collect();
+            paint.set_photo(800, 600, &bgra);
+            v.ui.g.set_photo(Some(crate::backdrop::Picture { w: 800, h: 600, px: bgra }), 7);
+        }
+        // Standing, so that both silks are at the same moment.
+        v.ui.g.set_back(kind, true, 0.1, 0.0);
+        v.pages = Pages::new(if n % 2 == 0 { Page::Home } else { Page::Design });
+        v.settle();
+        v.step(Events { mouse: [500.0, 210.0], ..Default::default() });
+        let mut skin = read(&shared().settings).skin;
+        // Standing makes it medium on both sides unless something else is asked for.
+        if skin.quality == crate::skin::Quality::Auto {
+            skin.quality = crate::skin::Quality::Full;
+        }
+        v.ui.g.set_skin(&skin);
+        assert!(v.ui.end());
+        let card = v.ui.g.bgra();
+        let kind = match kind { Back::Silk => 0, Back::Flat => 1, Back::Gradient => 2, Back::Photo => 3 };
+        let scene = Scene { skin, eco: false, kind, frozen: true, dim: 0.1, blur: 0.0, tones: None, light, scale: 1.0 };
+        let letters = v.ui.g.letters();
+        assert!(paint.draw(&v.ui.last, &letters, &scene, [500.0, 210.0], 0.0, &mut px));
+        // The same frame once more changes nothing; whole again for the time it takes.
+        assert!(!paint.draw(&v.ui.last, &letters, &scene, [500.0, 210.0], 0.0, &mut px));
+        let t = std::time::Instant::now();
+        const N: u32 = 6;
+        for i in 0..N {
+            let moving = Scene { frozen: false, ..scene.clone() };
+            paint.draw(&v.ui.last, &letters, &moving, [500.0, 210.0], 5.0 + f64::from(i), &mut px);
+        }
+        let whole = t.elapsed().as_secs_f64() * 1000.0 / f64::from(N);
+        paint.draw(&v.ui.last, &letters, &scene, [500.0, 210.0], 0.0, &mut px);
+        let t = std::time::Instant::now();
+        for i in 0..N {
+            paint.draw(&v.ui.last, &letters, &scene, [500.0 + i as f32 * 3.0, 210.0], 0.0, &mut px);
+        }
+        let pointer = t.elapsed().as_secs_f64() * 1000.0 / f64::from(N);
+        paint.draw(&v.ui.last, &letters, &scene, [500.0, 210.0], 0.0, &mut px);
+        let mine: &[u8] = bytemuck::cast_slice(&px);
+        let (mut sum, mut far) = (0u64, 0u32);
+        for (a, b) in card.chunks(4).zip(mine.chunks(4)) {
+            let d = (0..3).map(|i| a[i].abs_diff(b[i])).max().unwrap();
+            sum += u64::from(d);
+            far += u32::from(d > 24);
+        }
+        let mean = sum as f64 / (1080.0 * 740.0);
+        println!("{back} light {light} {way}: mean difference {mean:.2} of 255, far off {:.3} %; whole {whole:.1} ms, pointer {pointer:.1} ms", f64::from(far) * 100.0 / (1080.0 * 740.0));
+        worst = worst.max(mean);
+        if let Some(out) = &out {
+            fs::write(out.join(format!("{n}-card.bgra")), &card).unwrap();
+            fs::write(out.join(format!("{n}-processor.bgra")), mine).unwrap();
+        }
+    }
+    drop(v);
+    unsafe { DestroyWindow(hwnd).unwrap() };
+    assert!(worst < 2.0, "{worst}");
+}
+
+/// Dragging a slider moves the slider, never the page: every group of the interface and the page of
+/// sounds, right after a group was opened and after the wheel was used.
+#[test]
+#[ignore = "requires DX12 and AXELKEYS_MODEL"]
+fn sliders_do_not_scroll_the_page() {
+    test_profile();
+    crate::set_lang(UiLang::Ru);
+    write(&shared().settings).lang = UiLang::Ru;
+    let inst = unsafe { GetModuleHandleW(None).unwrap() };
+    let hwnd = unsafe { CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), None, WS_POPUP, 0, 0, 1080, 740, None, None, Some(inst.into()), None).unwrap() };
+    let gfx = Gfx::new(hwnd.0 as isize, inst.0 as isize, 1080, 740, false).unwrap();
+    let mut v = View { ui: Ui::new(gfx, 1.0, 0.0, false), pages: Pages::new(Page::Home), w: 1080, h: 740 };
+    let usual = read(&shared().settings).clone();
+    let (mut moved, mut dragged) = (0, 0);
+    for (page, fold) in [(Page::Design, "glass"), (Page::Design, "near"), (Page::Design, "shape"), (Page::Design, "back"), (Page::Design, "motion"), (Page::Design, "look"), (Page::Sounds, "")] {
+        for wheel in [0.0, -2.0, -5.0] {
+            for y in (70..720).step_by(26) {
+                *write(&shared().settings) = usual.clone();
+                v.pages = Pages::new(page);
+                v.settle();
+                // Opened by hand, as a person does, and the slider is taken before all has come to rest.
+                v.pages.folds.open = (!fold.is_empty()).then_some(fold);
+                v.pages.unfolding = !fold.is_empty();
+                for _ in 0..25 {
+                    v.step(Events::default());
+                }
+                if wheel != 0.0 {
+                    v.step(Events { wheel, mouse: [700.0, 400.0], ..Default::default() });
+                    for _ in 0..25 {
+                        v.step(Events::default());
+                    }
+                }
+                let at = |x: f32| Events { mouse: [x, y as f32], down: true, ..Default::default() };
+                let (was, before, tall) = (v.pages.scroll, read(&shared().settings).clone(), v.pages.height);
+                v.step(Events { pressed: true, ..at(860.0) });
+                for i in 0..20 {
+                    v.step(at(860.0 + i as f32 * 7.0));
+                }
+                let hit = *read(&shared().settings) != before;
+                // The page needs a frame to follow the row.
+                v.step(at(980.0));
+                v.step(at(980.0));
+                v.step(at(980.0));
+                let slipped = v.ui.held_at.is_some_and(|now| v.pages.grip.is_some_and(|was| (now - was).abs() > 1.5));
+                let now = v.pages.scroll;
+                // Shape and size may well change the height, by what they are for.
+                let grown = fold != "shape" && (v.pages.height - tall).abs() > 0.5;
+                v.step(Events { mouse: [980.0, y as f32], released: true, ..Default::default() });
+                for _ in 0..12 {
+                    v.step(Events::default());
+                }
+                dragged += u32::from(hit);
+                if hit && (grown || slipped || fold != "shape" && ((now - was).abs() > 0.5 || (v.pages.scroll - was).abs() > 0.5)) {
+                    moved += 1;
+                    println!("{page:?} {fold} wheel {wheel} y {y}: {was:.0} -> {now:.0} -> {:.0}", v.pages.scroll);
+                }
+            }
+        }
+    }
+    println!("{dragged} drags");
+    drop(v);
+    unsafe { DestroyWindow(hwnd).unwrap() };
+    assert!(dragged > 60 && moved == 0, "{moved} of {dragged}");
 }

@@ -1,7 +1,19 @@
 //! Local request/response protocol, compatible with screen.py. No direct system input.
 use crate::{*,store::*,ui::{Events,Ui},pages::{Page,Pages}};
 use std::{io::{self,BufRead,Read,Write},time::Instant};
+mod easel;
 mod settings;
+use easel::Easel;
+const W:usize=1080;
+const H:usize=740;
+/// The picture both processes see: the shell made the file and hands it over as an open number.
+fn shared_picture(fd:i32)->io::Result<&'static mut [u32]> {
+    unsafe extern "C" {fn mmap(at:*mut u8,size:usize,prot:i32,flags:i32,fd:i32,from:i64)->*mut u8;}
+    // Read and write, shared.
+    let p=unsafe {mmap(std::ptr::null_mut(),W*H*4,3,1,fd,0)};
+    if p as isize==-1 || p.is_null() {return Err(io::Error::last_os_error());}
+    Ok(unsafe {std::slice::from_raw_parts_mut(p.cast(),W*H)})
+}
 const MAX_DRILL:usize=16<<20;
 fn invalid()->io::Error {io::Error::new(io::ErrorKind::InvalidData,"invalid UI packet")}
 fn size(r:&mut impl Read,max:usize)->io::Result<usize>{
@@ -58,7 +70,7 @@ fn setup(s:Settings)->io::Result<()> {
     let shared=Shared { settings:s.into(),engine:engine.into(),me:Default::default(),live:Default::default(),stats:Default::default(),front:Default::default(),worker:std::sync::mpsc::channel().0 };
     SHARED.set(shared).map_err(|_|invalid())
 }
-fn response(ui:&mut Ui)->io::Result<()> {
+fn response(ui:&mut Ui,painted:u32)->io::Result<()> {
     let f=&ui.last.quads;
     if f.is_empty() || f.len()>30000 {return Err(invalid());}
     let mut w=io::BufWriter::with_capacity(131072,io::stdout().lock());
@@ -66,7 +78,9 @@ fn response(ui:&mut Ui)->io::Result<()> {
     w.write_all(&(ui.g.dirty as u32).to_le_bytes())?;
     w.write_all(&(ui.silk as f32).to_le_bytes())?;
     w.write_all(&ui.light.to_le_bytes())?;
+    w.write_all(&painted.to_le_bytes())?;
     settings::send(&mut w,&read(&shared().settings))?;
+    put(&mut w,&settings::look(&read(&shared().settings)))?;
     put(&mut w,&store::take_drill())?;
     w.write_all(bytemuck::cast_slice(f))?;
     if ui.g.dirty {w.write_all(&ui.g.atlas)?;ui.g.dirty=false;}
@@ -77,10 +91,15 @@ fn theme(s:&Settings)->f32 {
 }
 pub fn run()->io::Result<()> {
     let mut cfg=Settings::default();cfg.welcomed=WELCOME;
-    cfg.eco=true;cfg.learn=false;cfg.tune=false;
+    cfg.learn=false;cfg.tune=false;
+    let mut easel=None;
     for arg in std::env::args().skip(1) {match arg.as_str(){
         "config"=>cfg=settings::load(&mut io::stdin().lock())?,
         "--welcome"=>cfg.welcomed=0,
+        a if a.starts_with("--picture=")=>{
+            let fd=a[10..].parse().map_err(|_|invalid())?;
+            easel=Some(Easel::new(shared_picture(fd)?)?);
+        }
         "--cards"=>CARDS.store(true,Relaxed),
         _=>return Err(invalid()),
     }}
@@ -104,6 +123,15 @@ pub fn run()->io::Result<()> {
                 window::LARGE.store(x!=0,Relaxed);
                 window::LIGHTENED.store(y!=0,Relaxed);continue;
             }
+            -1007=>{
+                let mut r=io::stdin().lock();
+                let (w,h)=(size(&mut r,4096)?,size(&mut r,4096)?);
+                let data=bytes(&mut r,2048*2048*4)?;
+                if let Some(e)=&mut easel {e.photo(w,h,data);}
+                continue;
+            }
+            -1008=>{viewfile::read(&bytes(&mut io::stdin().lock(),views::FILE_MOST as usize)?);continue;}
+            -1009=>{viewfile::done(button as u8);continue;}
             -1006=>{*lock(&backdrop::COLOUR)=Some((scroll as u8,[x as u8,y as u8,button as u8]));continue;}
             -1005=>{
                 INPUT.store(button!=0,Relaxed);MEMORY.store(scroll.max(0) as u64,Relaxed);
@@ -120,12 +148,24 @@ pub fn run()->io::Result<()> {
         let to={let s=read(&shared().settings);
             ui.set_eco(s.eco);
             let color=|c:Option<[u8;3]>| c.map(|p|p.map(|v|v as f32/255.));
+            ui.skin=s.skin;
+            let over=(s.skin.back_bright-1.).max(0.);
+            ui.halo=if s.background=="own" {0.62*(1.-s.bg_dim)+over*0.4} else {over*0.8}.min(0.7);
             ui.tint=color(s.tint);ui.accent_color=color(s.accent);theme(&s)};
         ui.begin(1080.,740.,events,dt);
         ui.light=ui.spring_from(ui::id("theme"),to,60.,ui.light).clamp(0.,1.);
         let act=pages.show(&mut ui);
         match act { window::Act::Minimize=>action(8),window::Act::Close=>action(9),_=>{} }
-        ui.end();response(&mut ui)?;
+        ui.end();
+        let painted=match &mut easel {
+            Some(e)=>{let s=read(&shared().settings).clone();e.draw(&mut ui,&s,[x as f32,y as f32])}
+            None=>0,
+        };
+        if let Some((name,text))=lock(&viewfile::OUT).take() {
+            let mut w=io::stdout().lock();
+            w.write_all(&0xfffffffdu32.to_le_bytes())?;put(&mut w,name.as_bytes())?;put(&mut w,&text)?;w.flush()?;
+        }
+        response(&mut ui,painted)?;
     }
     Ok(())
 }

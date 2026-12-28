@@ -1,6 +1,7 @@
 //! Stable byte offsets from screen.py. Never expose Rust object layout, padding or pointers.
 use super::*;
 use hotkey::Chord;
+use std::sync::Mutex;
 const SIG:&[u8;4]=b"AK18";
 const LANG:[UiLang;3]=[UiLang::Auto,UiLang::Ru,UiLang::En];
 const MODE:[DrillMode;9]=[DrillMode::Time,DrillMode::Words,DrillMode::Sayings,DrillMode::Duel,DrillMode::Weak,DrillMode::Rain,DrillMode::Clean,DrillMode::Zen,DrillMode::Custom];
@@ -87,7 +88,27 @@ pub(super) fn load(r: &mut impl Read)->io::Result<Settings>{
     for _ in 0..size(r,4096)? {s.lists.banned.push(string(r)?);}
     for _ in 0..size(r,4096)? {s.lists.short.push((string(r)?,string(r)?));}
     for _ in 0..size(r,4096)? {s.lists.tab_only.push(string(r)?);}
+    read_look(&bytes(r,LOOK_MOST)?,&mut s);
     Ok(s)
+}
+/// Glass, shapes, movement and the person's own looks: one text, read number by number.
+const LOOK_MOST:usize=256<<10;
+static SENT:Mutex<Option<(skin::Skin,Vec<views::View>)>>=Mutex::new(None);
+fn read_look(text:&[u8],s:&mut Settings) {
+    let Ok(v)=serde_json::from_slice::<serde_json::Value>(text) else {return};
+    if let Some(l)=v.get("skin") {s.skin=views::skin_from(l);}
+    s.views=views::kept(v.get("views").cloned().unwrap_or_default()).unwrap_or_default();
+}
+/// The text when it differs from the last one sent, otherwise nothing.
+pub(super) fn look(s:&Settings)->Vec<u8> {
+    let mut sent=lock(&SENT);
+    if sent.as_ref().is_some_and(|(a,b)|*a==s.skin && *b==s.views) {return Vec::new();}
+    *sent=Some((s.skin,s.views.clone()));
+    look_text(s)
+}
+fn look_text(s:&Settings)->Vec<u8> {
+    let views:Vec<_>=s.views.iter().map(|v|v.to_value()).collect();
+    serde_json::to_vec(&serde_json::json!({"skin":views::skin_to(&s.skin),"views":views})).unwrap_or_default()
 }
 pub(super) fn send(w:&mut impl Write,s:&Settings)->io::Result<()> {
     let mut b=encode(s);
@@ -113,7 +134,8 @@ mod tests {
     #[test]
     fn roundtrip() {
         let mut s=Settings::default();s.lang=UiLang::En;s.theme=Theme::Light;s.accent=Some([0,1,2]);s.caps_hotkey=s.hotkey;s.keys_on=true;
+        s.skin=skin::Skin{bend:1.5,near_colour:Some([1,2,3]),glass:false,..skin::Skin::soft()};s.views=vec![views::View::of(&s,"Ночь")];
         s.lists.short.push(("спс".into(),"спасибо".into()));s.lists.own.push("Linux".into());s.lists.tab_only.push("спс".into());s.lists.banned.push("xyz".into());
-        for m in MODE {s.drill.mode=m;let mut bytes=vec![];send(&mut bytes,&s).unwrap();assert_eq!(load(&mut &bytes[..]).unwrap(),s);}
+        for m in MODE {s.drill.mode=m;let mut bytes=vec![];send(&mut bytes,&s).unwrap();put(&mut bytes,&look_text(&s)).unwrap();assert_eq!(load(&mut &bytes[..]).unwrap(),s);}
     }
 }

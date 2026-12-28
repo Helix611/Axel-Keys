@@ -3,6 +3,7 @@ use crate::backdrop;
 use crate::gfx::{Back, Gfx};
 use crate::pages::{Page, Pages};
 use crate::shared::*;
+use crate::skin::Skin;
 use crate::store::Theme;
 use crate::ui::{Events, Ui};
 use std::cell::{Cell, RefCell};
@@ -66,7 +67,7 @@ struct Loading {
     updates: bool,
     /// Closed before it was ready.
     gone: bool,
-    scale: f32,
+    dpi: u32,
     light: f32,
     eco: bool,
     gfx: JoinHandle<Option<Gfx>>,
@@ -93,6 +94,7 @@ struct Win {
     /// The last predictions of the live keyboard that are on the page.
     seen: u64,
     size: (u32, u32),
+    dpi: u32,
     /// Colours and background as they were last applied.
     look: Option<Look>,
     meter: Meter,
@@ -111,6 +113,15 @@ struct Look {
     silk: Option<[u8; 3]>,
     mid: bool,
     eco: bool,
+    skin: Skin,
+}
+
+/// Points to pixels: the scale of the screen times the size the person chose, but never so large
+/// that the page no longer fits into the window.
+fn scale_of(dpi: u32, size: f32, window: (u32, u32)) -> f32 {
+    let screen = dpi.max(96) as f32 / 96.0;
+    let most = (window.0 as f32 / 900.0).min(window.1 as f32 / 600.0);
+    (screen * size).min(most.max(screen * size.min(1.0)))
 }
 
 impl Look {
@@ -127,12 +138,15 @@ impl Look {
             silk: s.bg_silk,
             mid: s.graphics_mid,
             eco: s.eco,
+            skin: s.skin,
         })
     }
 
     fn apply(&self, ui: &mut Ui) {
         let colour = |c: Option<[u8; 3]>| c.map(|c| c.map(|v| v as f32 / 255.0));
         (ui.tint, ui.accent_color) = (colour(self.tint), colour(self.accent));
+        ui.skin = self.skin;
+        ui.g.set_skin(&self.skin);
         let kind = match self.background.as_str() {
             "builtin:flat" => Back::Flat,
             "builtin:gradient" => Back::Gradient,
@@ -146,6 +160,11 @@ impl Look {
             ui.g.set_photo(backdrop::load(), self.picture);
         }
         ui.g.set_back(kind, self.mid, self.dim, self.blur);
+        let over = (self.skin.back_bright - 1.0).max(0.0);
+        ui.halo = match kind {
+            Back::Photo => (0.62 * (1.0 - self.dim) + over * 0.4).min(0.7),
+            _ => (over * 0.8).min(0.7),
+        };
         // Colours are for the drawn backgrounds; a picture has its own.
         let own = |c: Option<[u8; 3]>| c.filter(|_| kind != Back::Photo);
         ui.g.set_colours(own(self.base), own(self.silk));
@@ -251,7 +270,8 @@ pub fn open(page: Page) -> bool {
         let _ = GetMonitorInfoW(mon, &mut mi);
         let (mut dx, mut dy) = (96, 96);
         let _ = GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
-        let k = dx as f32 / 96.0;
+        let own = SHARED.get().map_or(1.0, |s| read(&s.settings).skin.size);
+        let k = dx as f32 / 96.0 * own;
         let work = mi.rcWork;
         let (ww, wh) = (work.right - work.left, work.bottom - work.top);
         let (cw, ch) = (((1080.0 * k) as i32).min(ww), ((740.0 * k) as i32).min(wh));
@@ -287,10 +307,10 @@ pub fn open(page: Page) -> bool {
             0,
             SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
         );
-        SCALE.set(k);
         LARGE.set(false);
         let mut c = RECT::default();
         let _ = GetClientRect(h, &mut c);
+        SCALE.set(scale_of(dx, own, (c.right as u32, c.bottom as u32)));
         let (eco, light) = appearance();
         INBOX.with(|i| *i.borrow_mut() = Inbox { dirty: true, last: Some(Instant::now()), ..Default::default() });
         // The window appears at once, in the colour of its background; the graphics card is made
@@ -303,7 +323,7 @@ pub fn open(page: Page) -> bool {
             g
         });
         LOADING.with(|l| {
-            *l.borrow_mut() = Some(Loading { w: h, page, updates: false, gone: false, scale: k, light, eco, gfx })
+            *l.borrow_mut() = Some(Loading { w: h, page, updates: false, gone: false, dpi: dx, light, eco, gfx })
         });
         SHOWN.store(true, SeqCst);
         if cfg!(debug_assertions) && std::env::var_os("AXELKEYS_BEHIND").is_some() {
@@ -340,22 +360,20 @@ fn arrive() -> Option<Duration> {
         }
         return None;
     };
-    if g.software() {
-        SLOW.store(true, Relaxed);
-    }
     let mut c = RECT::default();
     unsafe {
         let _ = GetClientRect(l.w, &mut c);
     }
     let mut win = Win {
         w: l.w,
-        ui: Ui::new(g, l.scale, l.light, l.eco),
+        ui: Ui::new(g, SCALE.get(), l.light, l.eco),
         pages: Pages::new(l.page),
         frame: Instant::now(),
         page: Instant::now(),
         covered: false,
         seen: 0,
         size: (c.right as u32, c.bottom as u32),
+        dpi: l.dpi,
         look: None,
         meter: Meter::default(),
     };
@@ -485,6 +503,7 @@ pub fn frame() -> Option<Duration> {
         return Some(wait);
     }
     let mut quit = false;
+    let mut grow = None;
     let wait = WIN.with(|w| {
         let Ok(mut w) = w.try_borrow_mut() else { return Some(Duration::from_millis(10)) };
         let w = w.as_mut()?;
@@ -558,21 +577,29 @@ pub fn frame() -> Option<Duration> {
             w.ui.set_eco(eco);
         }
         if changed {
+            let was = w.look.as_ref().map(|l| l.skin.size);
+            let now = look.as_ref().map(|l| l.skin.size);
             if let Some(l) = &look {
                 l.apply(&mut w.ui);
             }
             w.look = look;
+            if let (Some(was), Some(now)) = (was, now)
+                && was != now
+            {
+                grow = Some(now / was);
+            }
         }
         // A hidden keyboard does not need a prediction for every key.
         watch_live(!eco && w.pages.shows_keyboard());
         if let Some(d) = dpi {
-            w.ui.scale = d as f32 / 96.0;
-            SCALE.set(w.ui.scale);
+            w.dpi = d;
         }
         if let Some(s) = size {
             w.size = s;
             w.ui.g.resize(s.0, s.1);
         }
+        w.ui.scale = scale_of(w.dpi, w.ui.skin.size, w.size);
+        SCALE.set(w.ui.scale);
         let dt = elapsed.as_secs_f32();
         w.frame = Instant::now();
         let k = w.ui.scale;
@@ -623,7 +650,45 @@ pub fn frame() -> Option<Duration> {
         close();
         return None;
     }
+    if let Some(k) = grow
+        && let Some(h) = WIN.with(|w| w.borrow().as_ref().map(|w| w.w))
+    {
+        // Outside of the borrow: the window answers at once and draws itself.
+        resize_by(h, k);
+        redraw();
+    }
     wait
+}
+
+thread_local! {
+    /// The size the window was cut to by the screen, and the one it would have had: the way back
+    /// from a large interface starts from there.
+    static CUT: Cell<((i32, i32), (f32, f32))> = const { Cell::new(((0, 0), (0.0, 0.0))) };
+}
+
+/// The window grows or shrinks with everything in it, around its middle and within the screen.
+fn resize_by(h: HWND, k: f32) {
+    unsafe {
+        if IsZoomed(h).as_bool() || IsIconic(h).as_bool() {
+            return;
+        }
+        let mut r = RECT::default();
+        let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let mon = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST);
+        if GetWindowRect(h, &mut r).is_err() || !GetMonitorInfoW(mon, &mut mi).as_bool() {
+            return;
+        }
+        let a = mi.rcWork;
+        let now = (r.right - r.left, r.bottom - r.top);
+        let (cut, meant) = CUT.get();
+        let from = if cut == now { meant } else { (now.0 as f32, now.1 as f32) };
+        let to = (from.0 * k, from.1 * k);
+        let (w, t) = ((to.0.round() as i32).min(a.right - a.left), (to.1.round() as i32).min(a.bottom - a.top));
+        CUT.set(((w, t), to));
+        let x = ((r.left + r.right - w) / 2).clamp(a.left, a.right - w);
+        let y = ((r.top + r.bottom - t) / 2).clamp(a.top, a.bottom - t);
+        let _ = SetWindowPos(h, None, x, y, w, t, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -715,7 +780,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 return LRESULT(if bar { HTCAPTION } else { HTCLIENT } as isize);
             }
             WM_GETMINMAXINFO => {
-                let k = GetDpiForWindow(h).max(96) as f32 / 96.0;
+                let own = SHARED.get().map_or(1.0, |s| read(&s.settings).skin.size).min(1.0);
+                let k = GetDpiForWindow(h).max(96) as f32 / 96.0 * own;
                 let i = &mut *(l.0 as *mut MINMAXINFO);
                 if GetWindowLongW(h, GWL_STYLE) as u32 & WS_THICKFRAME.0 != 0 {
                     i.ptMinTrackSize = POINT { x: (MIN.0 as f32 * k) as i32, y: (MIN.1 as f32 * k) as i32 };
@@ -866,6 +932,19 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_page_always_fits_the_window() {
+        assert_eq!(scale_of(96, 1.0, (1080, 740)), 1.0);
+        assert_eq!(scale_of(144, 1.0, (1620, 1110)), 1.5);
+        assert_eq!(scale_of(96, 1.5, (1620, 1110)), 1.5);
+        // Too large for this window: only as large as fits. Smaller is always possible.
+        assert_eq!(scale_of(96, 1.5, (1080, 740)), 1.2);
+        assert_eq!(scale_of(96, 0.8, (768, 512)), 0.8);
+        // The smallest window at the usual size stays as it was.
+        assert_eq!(scale_of(96, 1.0, (960, 640)), 1.0);
+        assert_eq!(scale_of(0, 1.0, (1, 1)), 1.0);
+    }
 
     #[test]
     fn only_a_slow_computer_is_spared() {

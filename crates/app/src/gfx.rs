@@ -1,5 +1,8 @@
 //! Draws the settings window on the graphics card. Exists only while the window is open.
+use crate::areas::*;
 use crate::backdrop::{self, Picture};
+use crate::paint::{Paint, Scene};
+use crate::skin::{Quality, Skin, TABLE, UNIFORM};
 use crate::text::{GlyphKey, Style, Text};
 use bytemuck::{Pod, Zeroable};
 use raw_window_handle::{RawWindowHandle, Win32WindowHandle};
@@ -13,8 +16,10 @@ pub struct Quad {
     /// left, top, right, bottom
     pub clip: [f32; 4],
     pub color: [f32; 4],
+    /// Glass: the sizes of the two drops that flow into one, zeros for one plain pane.
     pub color2: [f32; 4],
-    /// radius, border, softness, kind (0 shape, 1 letter, 2 glass, 3 picture)
+    /// radius, border, softness, kind (0 shape, 1 letter, 2 glass, 3 picture, 4 line); the border of
+    /// glass is its glow under a finger, plus 2 when it carries no letters
     pub a: [f32; 4],
     pub b: [f32; 4],
 }
@@ -31,10 +36,12 @@ struct Globals {
     drift: [f32; 4],
     /// kind of background, dimming of the picture, its level of detail, 1 for own colours
     look: [f32; 4],
-    /// part of the picture that is seen: across, down
+    /// part of the picture that is seen: across, down; brightness and softness of the background
     fit: [f32; 4],
     /// own colours, see `backdrop::tones`
     tones: [[f32; 4]; 4],
+    /// The look of the glass, as `glass.wgsl` explains.
+    look_of_glass: [[f32; 4]; UNIFORM],
 }
 
 /// What is behind the panes.
@@ -62,6 +69,41 @@ pub struct Frame {
     pub snaps: Vec<u32>,
 }
 
+/// What the processor draws with and on: the letters, the picture and whether it is what was sent.
+struct Easel {
+    window: isize,
+    paint: Paint,
+    letters: Vec<u8>,
+    px: Vec<u32>,
+}
+
+impl Easel {
+    /// Put the finished picture into the window.
+    fn show(&self, w: u32, h: u32) {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::Graphics::Gdi::*;
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w as i32,
+                // From the top down.
+                biHeight: -(h as i32),
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let window = HWND(self.window as *mut _);
+        unsafe {
+            let dc = GetDC(Some(window));
+            SetDIBitsToDevice(dc, 0, 0, w, h, 0, 0, 0, h, self.px.as_ptr().cast(), &info, DIB_RGB_COLORS);
+            ReleaseDC(Some(window), dc);
+        }
+    }
+}
+
 /// Failures matter only while developing; the caller tries the next graphics system.
 fn note(e: impl std::fmt::Debug) {
     if cfg!(debug_assertions) {
@@ -73,6 +115,12 @@ const ATLAS: u32 = 1024;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;
 /// The small background keeps fine steps: eight bits enlarged would show as lines.
 const FINE: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+
+const SHARE: wgpu::BlendComponent = wgpu::BlendComponent {
+    src_factor: wgpu::BlendFactor::Constant,
+    dst_factor: wgpu::BlendFactor::OneMinusConstant,
+    operation: wgpu::BlendOperation::Add,
+};
 
 struct Tex {
     tex: wgpu::Texture,
@@ -90,20 +138,19 @@ struct Targets {
     bind_scene: wgpu::BindGroup,
     bind_snap: wgpu::BindGroup,
     bind_chain: Vec<wgpu::BindGroup>,
-    bind_glass: wgpu::BindGroup,
+    /// What the glass reads, for each step at which the blur may stop on its way back up.
+    bind_glass: Vec<wgpu::BindGroup>,
+    /// The picture below the glass, a little blurred. As fine as half the points of the window.
+    mid: Tex,
+    /// The silk made softer: where to, what the pass reads and what is shown.
+    soft: Option<(Tex, wgpu::BindGroup)>,
     /// On a slow computer: the blurred background, kept until the background is drawn anew, and
     /// the glass that reads it.
     kept: Option<(Tex, wgpu::BindGroup)>,
+    /// The halving `mid` is as large as.
+    middle: usize,
 }
 
-/// Part of the picture in pixels: left, top, right, bottom.
-type Area = [u32; 4];
-
-/// A blurred copy needs this much picture around the part that is read, in pixels of the window:
-/// for the sharp copy, the steps down the chain and the steps back up (the last one first).
-const AROUND_SHARP: u32 = 92;
-const AROUND_DOWN: [u32; 4] = [88, 84, 76, 60];
-const AROUND_UP: [u32; 3] = [4, 12, 28];
 /// Seconds between two pictures of a moving background, as usual and on a slow computer.
 const STEP: f64 = 0.028;
 const SLOW_STEP: f64 = 0.19;
@@ -135,6 +182,12 @@ pub struct Gfx {
     back_drawn: f64,
     back_light: f32,
     eco: bool,
+    skin: Skin,
+    /// The profile of the edge and how far it reaches, worked out when the look changes.
+    edge: [[f32; 4]; TABLE],
+    furthest: f32,
+    /// How finely glass was drawn last.
+    level: u8,
     kind: Back,
     /// The silk stands: medium graphics.
     frozen: bool,
@@ -142,6 +195,10 @@ pub struct Gfx {
     blur: f32,
     photo: Option<Photo>,
     photo_pipe: wgpu::RenderPipeline,
+    /// Made when the silk is first asked to be softer: the window need not wait for it.
+    soften: Option<wgpu::RenderPipeline>,
+    shader: wgpu::ShaderModule,
+    layout: wgpu::PipelineLayout,
     /// Own colours of the background.
     tones: Option<[[f32; 4]; 4]>,
     /// The quads that are in `buffer` and on the scene, and where its first glass over shapes is.
@@ -149,12 +206,16 @@ pub struct Gfx {
     prev_base: usize,
     prev_mouse: [f32; 2],
     prev_scale: f32,
+    /// More than one and a half pixels to a point.
+    fine: bool,
     /// The scene must be painted anew from the background up.
     whole: bool,
     /// The finished picture can be copied to the window without a pass of its own.
     copies: bool,
     /// The processor draws: there is no fit graphics card.
     software: bool,
+    /// Then our own code draws, many times faster than Windows would with the shaders.
+    easel: Option<Easel>,
     /// A slow computer: a smaller background that moves in fewer steps.
     coarse: bool,
     /// Something on the page is moving.
@@ -222,11 +283,20 @@ impl Gfx {
         if copies {
             config.usage |= wgpu::TextureUsages::COPY_DST;
         }
-        surface.configure(&device, &config);
+        // Tests can ask for the shaders on the processor too, to compare.
+        let own = software && !(cfg!(test) && std::env::var_os("AXELKEYS_WARP").is_some_and(|v| v == "shaders"));
+        // Our own picture goes straight to the window: a chain of pictures would only stand in between.
+        if !own {
+            surface.configure(&device, &config);
+        }
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: None,
-            source: wgpu::ShaderSource::Wgsl(include_str!("glass.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(match std::env::var("AXELKEYS_SHADER") {
+                // Tests can try another shader without a new build.
+                Ok(p) if cfg!(test) => std::fs::read_to_string(p).unwrap_or_default().into(),
+                _ => include_str!("glass.wgsl").into(),
+            }),
         });
         let glob_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
@@ -264,6 +334,7 @@ impl Gfx {
                 tex(2),
                 tex(3),
                 tex(4),
+                tex(5),
             ],
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -271,46 +342,7 @@ impl Gfx {
             bind_group_layouts: &[Some(&glob_layout), Some(&tex_layout)],
             immediate_size: 0,
         });
-        let attrs = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4, 5 => Float32x4];
-        let quad_buffers = [Some(wgpu::VertexBufferLayout {
-            array_stride: size_of::<Quad>() as u64,
-            step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &attrs,
-        })];
-        let pipe = |vs: &str, fs: &str, shapes: bool| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(fs),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some(vs),
-                    compilation_options: Default::default(),
-                    buffers: if shapes { &quad_buffers } else { &[] },
-                },
-                primitive: wgpu::PrimitiveState {
-                    topology: if shapes {
-                        wgpu::PrimitiveTopology::TriangleStrip
-                    } else {
-                        wgpu::PrimitiveTopology::TriangleList
-                    },
-                    ..Default::default()
-                },
-                depth_stencil: None,
-                multisample: Default::default(),
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some(fs),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: if fs == "fs_background" { FINE } else { FORMAT },
-                        blend: shapes.then_some(wgpu::BlendState::ALPHA_BLENDING),
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                }),
-                multiview_mask: None,
-                cache: None,
-            })
-        };
+        let pipe = |fs: &str| pipeline(&device, &layout, &shader, fs);
         let globals = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
             size: size_of::<Globals>() as u64,
@@ -333,16 +365,21 @@ impl Gfx {
         let image = picture(&device, 4, 4);
         let capacity = 4096;
         let buffer = quad_buffer(&device, capacity);
-        let t = targets(&device, &tex_layout, &samp, [&atlas, &image], config.width, config.height, eco, false);
+        let t = targets(&device, &tex_layout, &samp, [&atlas, &image], config.width, config.height, eco, eco || own, false, false, false);
         // The graphics compiler is most of the wait for the window: the two large pipelines are
         // each made on a thread of their own, the small ones on a third.
         let (background, quads, rest) = std::thread::scope(|scope| {
+            if own {
+                // Only the finished picture is copied to the window.
+                let copy = pipeline(&device, &layout, &shader, "fs_copy");
+                return (Some(copy.clone()), copy.clone(), Some(std::array::from_fn(|_| copy.clone())));
+            }
             let pipe = &pipe;
-            let background = scope.spawn(move || pipe("vs_full", "fs_background", false));
+            let background = scope.spawn(move || pipe("fs_background"));
             let rest = scope.spawn(move || {
-                ["fs_silk", "fs_copy", "fs_down", "fs_up", "fs_photo"].map(|fs| pipe("vs_full", fs, false))
+                ["fs_silk", "fs_copy", "fs_down", "fs_up", "fs_photo"].map(pipe)
             });
-            let quads = pipe("vs_quad", "fs_quad", true);
+            let quads = pipe("fs_quad");
             (background.join().ok(), quads, rest.join().ok())
         });
         let (background, [silk, copy, down, up, photo_pipe]) = (background?, rest?);
@@ -354,6 +391,9 @@ impl Gfx {
             up,
             quads,
             photo_pipe,
+            soften: None,
+            shader,
+            layout,
             surface,
             device,
             queue,
@@ -372,6 +412,10 @@ impl Gfx {
             back_drawn: -1.0,
             back_light: 0.0,
             eco,
+            skin: Skin::default(),
+            edge: Skin::default().table(),
+            furthest: Skin::default().furthest(),
+            level: 0,
             kind: Back::Silk,
             frozen: false,
             dim: 0.0,
@@ -382,9 +426,16 @@ impl Gfx {
             prev_base: 0,
             prev_mouse: [0.0; 2],
             prev_scale: 0.0,
+            fine: false,
             whole: true,
             copies,
             software,
+            easel: own.then(|| Easel {
+                window: hwnd,
+                paint: Paint::new(w.max(1) as usize, h.max(1) as usize, 1.0),
+                letters: vec![0; (ATLAS * ATLAS) as usize],
+                px: vec![0; (w.max(1) * h.max(1)) as usize],
+            }),
             coarse: false,
             animating: false,
             #[cfg(test)]
@@ -397,7 +448,9 @@ impl Gfx {
             return;
         }
         (self.config.width, self.config.height) = (w, h);
-        self.surface.configure(&self.device, &self.config);
+        if self.easel.is_none() {
+            self.surface.configure(&self.device, &self.config);
+        }
         self.rebuild_targets();
     }
 
@@ -413,15 +466,59 @@ impl Gfx {
     }
 
     fn rebuild_targets(&mut self) {
+        if self.softened() && self.soften.is_none() && self.easel.is_none() {
+            self.soften = Some(pipeline(&self.device, &self.layout, &self.shader, "fs_soften"));
+        }
         let (w, h) = (self.config.width, self.config.height);
-        self.t = targets(&self.device, &self.tex_layout, &self.samp, [&self.atlas, &self.image], w, h, self.eco, self.coarse);
+        self.t = targets(&self.device, &self.tex_layout, &self.samp, [&self.atlas, &self.image], w, h, self.eco, self.eco || !self.skin.glass || self.easel.is_some(), self.softened(), self.coarse, self.fine);
         self.back_drawn = -1.0;
         self.whole = true;
     }
 
-    /// The processor draws here.
-    pub fn software(&self) -> bool {
-        self.software
+    /// The silk is shown softer than it is drawn.
+    fn softened(&self) -> bool {
+        self.skin.back_blur > 0.0 && !self.eco
+    }
+
+    /// A new look: only numbers for the shader change, unless glass goes or comes.
+    pub fn set_skin(&mut self, skin: &Skin) {
+        if *skin == self.skin {
+            return;
+        }
+        let was = (self.skin.glass, self.softened());
+        self.skin = skin.tidy();
+        (self.edge, self.furthest) = (self.skin.table(), self.skin.furthest());
+        if was != (self.skin.glass, self.softened()) {
+            self.rebuild_targets();
+        }
+        self.back_drawn = -1.0;
+        self.whole = true;
+    }
+
+    /// How finely glass is drawn here: 2 with parting colours, 1 with one look, 0 with no bending.
+    pub fn level(&self) -> u8 {
+        match self.skin.quality {
+            Quality::Full => 2,
+            Quality::Medium => 1,
+            Quality::Simple => 0,
+            Quality::Auto if self.easel.as_ref().is_some_and(|e| e.paint.slow()) || self.easel.is_none() && (self.software || self.coarse) => 0,
+            Quality::Auto if self.frozen => 1,
+            Quality::Auto => 2,
+        }
+    }
+
+    /// Halvings of the blur under the glass, no more than this window has pictures for.
+    fn halvings(&self, scale: f32) -> f32 {
+        self.skin.halvings(scale).min(self.t.chain.len() as f32)
+    }
+
+    /// Where the small blurs are fetched from: the halving that has two pixels to a point, and the
+    /// one where the way back up may stop. A strong blur is smooth enough to be enlarged from there;
+    /// the old glass goes all the way, as it did.
+    fn stops(&self, asked: f32) -> (usize, usize) {
+        let mid = self.t.middle;
+        let enough = !self.skin.classic && asked >= mid as f32 + 2.5;
+        (mid, if enough { mid + 1 } else { 0 })
     }
 
     /// Spare a slow computer: the background is drawn half as fine and moves in fewer steps,
@@ -452,7 +549,7 @@ impl Gfx {
 
     /// The background changes by itself and needs new frames.
     pub fn moves(&self) -> bool {
-        !self.eco && !self.frozen && self.shown() == Back::Silk
+        !self.eco && !self.frozen && self.skin.back_speed > 0.0 && self.shown() == Back::Silk
     }
 
     /// A picture that could not be read is replaced by the silk.
@@ -468,7 +565,15 @@ impl Gfx {
     pub fn set_photo(&mut self, picture: Option<Picture>, generation: u32) {
         self.photo = None;
         self.whole = true;
-        let Some(picture) = picture else { return };
+        if let Some(e) = &mut self.easel {
+            let p = picture.as_ref();
+            e.paint.set_photo(p.map_or(0, |p| p.w as usize), p.map_or(0, |p| p.h as usize), p.map_or(&[], |p| &p.px));
+        }
+        let Some(mut picture) = picture else { return };
+        if self.easel.is_some() {
+            // The card only needs to know that there is one.
+            picture = Picture { w: 1, h: 1, px: vec![0; 4] };
+        }
         if picture.w.max(picture.h) > self.device.limits().max_texture_dimension_2d {
             return;
         }
@@ -500,9 +605,12 @@ impl Gfx {
         }
         let view = tex.create_view(&Default::default());
         let mut entries = vec![wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::Sampler(&self.samp) }];
-        entries.extend((1..=4).map(|binding| wgpu::BindGroupEntry { binding, resource: wgpu::BindingResource::TextureView(&view) }));
+        entries.extend((1..=5).map(|binding| wgpu::BindGroupEntry { binding, resource: wgpu::BindingResource::TextureView(&view) }));
         let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &self.tex_layout, entries: &entries });
         self.photo = Some(Photo { bind, size, generation });
+        if self.easel.is_some() {
+            self.queue.submit([]);
+        }
     }
 
     /// Add a line of text; `y` is the baseline. Returns its width.
@@ -559,17 +667,25 @@ impl Gfx {
             // A kept quad may now point at another letter.
             self.whole = true;
         }
-        self.queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &self.atlas.tex,
-                mip_level: 0,
-                origin: wgpu::Origin3d { x, y, z: 0 },
-                aspect: wgpu::TextureAspect::All,
-            },
-            &g.alpha,
-            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(g.w), rows_per_image: None },
-            wgpu::Extent3d { width: g.w, height: g.h, depth_or_array_layers: 1 },
-        );
+        // The processor has letters of its own; what is sent to a card that never draws would pile up.
+        if let Some(e) = &mut self.easel {
+            for (i, line) in g.alpha.chunks_exact(g.w as usize).enumerate() {
+                let at = (y as usize + i) * ATLAS as usize + x as usize;
+                e.letters[at..at + line.len()].copy_from_slice(line);
+            }
+        } else {
+            self.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.atlas.tex,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d { x, y, z: 0 },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                &g.alpha,
+                wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(g.w), rows_per_image: None },
+                wgpu::Extent3d { width: g.w, height: g.h, depth_or_array_layers: 1 },
+            );
+        }
         self.pen = (x + g.w + 1, y, row.max(g.h));
         let s = ATLAS as f32;
         Some(Slot {
@@ -586,6 +702,10 @@ impl Gfx {
         if px.len() != (w * h) as usize || w == 0 || h == 0 || w.max(h) > 2048 {
             return [0.0; 2];
         }
+        if let Some(e) = &mut self.easel {
+            e.paint.set_image(w as usize, h as usize, px);
+            return [1.0; 2];
+        }
         if self.image.w < w || self.image.h < h {
             self.image = picture(&self.device, w.next_multiple_of(256), h.next_multiple_of(64));
             self.rebuild_targets();
@@ -601,7 +721,8 @@ impl Gfx {
 
     /// The moving background is to be drawn again.
     fn due(&self, time: f64) -> bool {
-        let age = (time - self.back_drawn).abs();
+        // The clock of the silk runs as fast as the silk.
+        let age = (time - self.back_drawn).abs() / f64::from(self.skin.back_speed.max(0.01));
         if !self.coarse {
             age > STEP
         } else {
@@ -614,11 +735,24 @@ impl Gfx {
     /// Show a frame; `fresh`: its shapes differ from the last one. False when the window is covered and nothing was drawn.
     pub fn draw(&mut self, f: &Frame, time: f64, light: f32, mouse: [f32; 2], scale: f32, fresh: bool) -> bool {
         use wgpu::CurrentSurfaceTexture as C;
-        // A slow computer does not even send the window the picture it already shows.
-        if self.coarse && !self.whole && !fresh && mouse == self.prev_mouse && light == self.back_light
-            && !(self.moves() && self.due(time))
-        {
+        if (scale >= 1.5) != self.fine {
+            self.fine = !self.fine;
+            self.rebuild_targets();
+        }
+        // Without its light the pointer changes nothing in the picture.
+        let mouse = if self.skin.near > 0.0 && self.skin.glass && !self.eco { mouse } else { [-1e4; 2] };
+        let level = self.level();
+        if level != self.level {
+            (self.level, self.whole) = (level, true);
+        }
+        // The window keeps the picture it was sent: with nothing new there is nothing to draw or send.
+        let stands = !self.whole && mouse == self.prev_mouse && light == self.back_light && scale == self.prev_scale
+            && !(self.moves() && self.due(time));
+        if stands && !(fresh && differs(&self.prev, &f.quads)) {
             return true;
+        }
+        if self.easel.is_some() {
+            return self.draw_by_processor(f, time, light, mouse, scale);
         }
         #[cfg(test)]
         let off_screen = !self.present;
@@ -667,8 +801,9 @@ impl Gfx {
             pad: drift(0.03),
             drift: [0.11, 0.09, 0.05, 0.06].map(drift),
             look,
-            fit: [fit[0], fit[1], 0.0, 0.0],
+            fit: [fit[0], fit[1], self.skin.back_bright, self.skin.back_blur],
             tones: self.tones.unwrap_or_default(),
+            look_of_glass: self.skin.uniform(self.level, self.halvings(scale).min(1.0), &self.edge),
         };
         // The background moves slowly; thirty pictures a second are plenty. A standing one
         // is drawn again only when the theme or the size changes.
@@ -688,7 +823,7 @@ impl Gfx {
         // Nothing at all has changed: the scene is the picture already.
         // A list that is only shorter differs too: what was closed must not stay on the screen.
         let same = !whole && mouse == self.prev_mouse
-            && (!fresh || self.prev.len() == f.quads.len() && changed(&self.prev, &f.quads).is_none() && !f.quads.iter().any(|q| q.a[3] == 3.0));
+            && !(fresh && differs(&self.prev, &f.quads));
         let damaged = if same {
             vec![]
         } else if whole {
@@ -715,44 +850,47 @@ impl Gfx {
                 let at = |i: usize| f64::from(dark[i] + (pale[i] - dark[i]) * light);
                 clear = wgpu::Color { r: at(0), g: at(1), b: at(2), a: 1.0 };
             }
-            self.shapes(&mut e, 0..total, wgpu::LoadOp::Clear(clear), &self.t.bind_glass, &damaged);
+            self.shapes(&mut e, 0..total, wgpu::LoadOp::Clear(clear), &self.t.bind_glass[0], &damaged);
         } else {
             if repaint {
                 self.back_drawn = time.max(0.0);
                 self.full(&mut e, &self.background, &self.t.bind_scene_free(), &self.t.back.view);
+                if let (Some((soft, _)), Some(pipe)) = (&self.t.soft, &self.soften) {
+                    self.full(&mut e, pipe, &self.t.bind_back, &soft.view);
+                }
             }
             self.below(&mut e, &self.t.scene.view, &damaged);
-            // Medium graphics blurs what is behind the glass once a frame: panes on panes then
-            // show the background, and the frame costs a fraction.
             let mut at = 0;
-            let mut taken = false;
             let mut snaps = f.snaps.iter().copied().chain([total]).peekable();
-            let mut glass = &self.t.bind_glass;
+            let (_, stop) = self.stops(self.halvings(scale));
+            let mut glass = &self.t.bind_glass[stop];
             while let Some(s) = snaps.next() {
                 self.shapes(&mut e, at..s, wgpu::LoadOp::Load, glass, &damaged);
                 at = s;
-                if s < total && !(self.frozen && taken) {
-                    let until = if self.frozen { total } else { snaps.peek().copied().unwrap_or(total) };
-                    let read = under_glass(&f.quads[s as usize..until as usize], &damaged, scale, size);
+                if s < total {
+                    let until = snaps.peek().copied().unwrap_or(total);
+                    let read = under_glass(&f.quads[s as usize..until as usize], &damaged, &self.reach(scale), size);
                     if !read.is_empty() {
                         match &self.t.kept {
                             // The background alone lies beneath: its blur is made once and kept.
-                            Some((blur, bind)) if s == 0 => {
+                            // Bent glass looks at the picture between as well, which is not kept.
+                            Some((blur, bind)) if s == 0 && self.level == 0 => {
                                 if whole {
                                     let all = [[0, 0, size.0, size.1]];
-                                    self.photograph(&mut e, &all, false);
-                                    e.copy_texture_to_texture(self.t.chain[0].tex.as_image_copy(), blur.tex.as_image_copy(), blur.tex.size());
+                                    self.photograph(&mut e, &all, false, scale);
+                                    // Enlarged from where the blur stopped.
+                                    let from = &self.t.bind_chain[stop];
+                                    self.full(&mut e, &self.copy, from, &blur.view);
                                 } else {
                                     self.below(&mut e, &self.t.snap.view, &read);
                                 }
                                 glass = bind;
                             }
                             _ => {
-                                self.photograph(&mut e, &read, s > 0);
-                                glass = &self.t.bind_glass;
+                                self.photograph(&mut e, &read, s > 0, scale);
+                                glass = &self.t.bind_glass[stop];
                             }
                         }
-                        taken = true;
                     }
                 }
             }
@@ -771,6 +909,101 @@ impl Gfx {
             self.queue.present(out);
         }
         true
+    }
+
+    /// The same on the processor.
+    fn draw_by_processor(&mut self, f: &Frame, time: f64, light: f32, mouse: [f32; 2], scale: f32) -> bool {
+        let scene = Scene {
+            skin: self.skin,
+            eco: self.eco,
+            kind: match self.shown() {
+                Back::Silk => 0,
+                Back::Flat => 1,
+                Back::Gradient => 2,
+                Back::Photo => 3,
+            },
+            frozen: self.frozen,
+            dim: self.dim,
+            blur: self.blur,
+            tones: self.tones,
+            light,
+            scale,
+        };
+        let (w, h) = (self.config.width, self.config.height);
+        let Some(e) = &mut self.easel else { return true };
+        if !e.paint.is_for(w as usize, h as usize, scale) {
+            let old = std::mem::replace(&mut e.paint, Paint::new(1, 1, 1.0));
+            e.paint = old.resized(w as usize, h as usize, scale);
+            e.px = vec![0; (w * h) as usize];
+        }
+        let drawn = e.paint.draw(f, &e.letters, &scene, mouse, time, &mut e.px);
+        if drawn || self.whole {
+            #[cfg(test)]
+            if !self.present {
+                // Looked at by a test, not by a person.
+                self.queue.write_texture(
+                    self.t.scene.tex.as_image_copy(),
+                    bytemuck::cast_slice(&e.px),
+                    wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 4), rows_per_image: None },
+                    self.t.scene.tex.size(),
+                );
+                self.queue.submit([]);
+            }
+            #[cfg(test)]
+            let shown = self.present;
+            #[cfg(not(test))]
+            let shown = true;
+            if shown {
+                e.show(w, h);
+            }
+        }
+        self.whole = false;
+        if differs(&self.prev, &f.quads) {
+            self.prev.clone_from(&f.quads);
+        }
+        (self.prev_mouse, self.prev_scale, self.back_light) = (mouse, scale, light);
+        self.back_drawn = time.max(0.0);
+        true
+    }
+
+    /// How far from a pixel its glass looks at the picture below.
+    fn reach(&self, scale: f32) -> Reach {
+        Reach {
+            edge: self.skin.edge * scale,
+            furthest: if self.level == 0 { 0.0 } else { self.furthest },
+            classic: self.skin.classic,
+        }
+    }
+
+    /// Send every frame to the window, as the program does.
+    #[cfg(test)]
+    pub fn send_to_window(&mut self) {
+        self.present = true;
+    }
+
+    /// Bytes of graphics memory in use.
+    #[cfg(test)]
+    pub fn memory(&self) -> u64 {
+        self.device.generate_allocator_report().map_or(0, |r| r.total_allocated_bytes)
+    }
+
+    /// The letters as they lie on the card, for a test that draws them itself.
+    #[cfg(test)]
+    pub fn letters(&self) -> Vec<u8> {
+        let size = u64::from(ATLAS * ATLAS);
+        let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut e = self.device.create_command_encoder(&Default::default());
+        let layout = wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(ATLAS), rows_per_image: None };
+        e.copy_texture_to_buffer(self.atlas.tex.as_image_copy(), wgpu::TexelCopyBufferInfo { buffer: &buf, layout }, self.atlas.tex.size());
+        self.queue.submit([e.finish()]);
+        buf.slice(..).map_async(wgpu::MapMode::Read, |r| r.unwrap());
+        self.wait();
+        buf.slice(..).get_mapped_range().unwrap().to_vec()
     }
 
     /// Wait until the card has drawn everything sent to it.
@@ -839,17 +1072,20 @@ impl Gfx {
     fn below(&self, e: &mut wgpu::CommandEncoder, to: &wgpu::TextureView, areas: &[Area]) {
         let (pipe, from) = match (self.shown(), &self.photo) {
             (Back::Photo, Some(p)) => (&self.photo_pipe, &p.bind),
-            _ => (&self.silk, &self.t.bind_back),
+            _ => (&self.silk, self.t.soft.as_ref().map_or(&self.t.bind_back, |s| &s.1)),
         };
-        self.parts(e, pipe, from, to, (self.t.scene.w, self.t.scene.h), areas, 0);
+        self.parts(e, pipe, from, to, (self.t.scene.w, self.t.scene.h), areas, 0, 1.0);
     }
 
     /// Keep a sharp and a blurred copy of what is drawn so far, where `read` of it will be looked
     /// at. `shapes`: something lies on the background already.
-    fn photograph(&self, e: &mut wgpu::CommandEncoder, read: &[Area], shapes: bool) {
+    fn photograph(&self, e: &mut wgpu::CommandEncoder, read: &[Area], shapes: bool, scale: f32) {
         let t = &self.t;
         let full = (t.scene.w, t.scene.h);
-        let sharp: Vec<Area> = read.iter().map(|&a| grow(a, AROUND_SHARP, full)).collect();
+        let asked = self.halvings(scale);
+        // Clear glass needs no blurred copy.
+        let n = asked.ceil() as usize;
+        let sharp: Vec<Area> = read.iter().map(|&a| grow(a, if n == 0 { 0 } else { around_sharp(n) }, full)).collect();
         if shapes {
             for &[x0, y0, x1, y1] in &sharp {
                 let origin = wgpu::Origin3d { x: x0, y: y0, z: 0 };
@@ -860,14 +1096,26 @@ impl Gfx {
         } else {
             self.below(e, &t.snap.view, &sharp);
         }
-        self.parts(e, &self.down, &t.bind_snap, &t.chain[0].view, (t.chain[0].w, t.chain[0].h), read, AROUND_DOWN[0]);
-        for i in 1..t.chain.len() {
+        for i in 0..n {
             let to = &t.chain[i];
-            self.parts(e, &self.down, &t.bind_chain[i - 1], &to.view, (to.w, to.h), read, AROUND_DOWN[i]);
+            let from = if i == 0 { &t.bind_snap } else { &t.bind_chain[i - 1] };
+            self.parts(e, &self.down, from, &to.view, (to.w, to.h), read, around_down(i, n), 1.0);
         }
-        for i in (1..t.chain.len()).rev() {
+        // The way back begins twice: early, for the glass between clear and frosted, and from the
+        // last halving. Glass that does not bend has nothing between.
+        let (mid, stop) = self.stops(asked);
+        if self.level > 0 && n > 0 {
+            let to = (t.mid.w, t.mid.h);
+            if n > mid + 1 {
+                self.parts(e, &self.up, &t.bind_chain[mid + 1], &t.mid.view, to, read, around_up(mid), 1.0);
+            } else {
+                self.parts(e, &self.copy, &t.bind_chain[n - 1], &t.mid.view, to, read, around_up(mid), 1.0);
+            }
+        }
+        for i in (stop + 1..n).rev() {
             let to = &t.chain[i - 1];
-            self.parts(e, &self.up, &t.bind_chain[i], &to.view, (to.w, to.h), read, AROUND_UP[i - 1]);
+            let share = f64::from(asked - i as f32).min(1.0);
+            self.parts(e, &self.up, &t.bind_chain[i], &to.view, (to.w, to.h), read, around_up(i - 1), share);
         }
     }
 
@@ -883,10 +1131,11 @@ impl Gfx {
         size: (u32, u32),
         areas: &[Area],
         around: u32,
+        share: f64,
     ) {
         let window = (self.t.scene.w, self.t.scene.h);
         let areas: Vec<Area> = areas.iter().map(|&a| scaled(grow(a, around, window), window, size)).collect();
-        if areas == [[0, 0, size.0, size.1]] {
+        if share == 1.0 && areas == [[0, 0, size.0, size.1]] {
             return self.full(e, p, src, to);
         }
         if areas.is_empty() {
@@ -896,6 +1145,7 @@ impl Gfx {
         r.set_pipeline(p);
         r.set_bind_group(0, &self.bind_globals, &[]);
         r.set_bind_group(1, src, &[]);
+        r.set_blend_constant(wgpu::Color { r: share, g: share, b: share, a: share });
         for a in areas {
             r.set_scissor_rect(a[0], a[1], a[2] - a[0], a[3] - a[1]);
             r.draw(0..3, 0..1);
@@ -913,6 +1163,7 @@ impl Gfx {
         r.set_pipeline(p);
         r.set_bind_group(0, &self.bind_globals, &[]);
         r.set_bind_group(1, src, &[]);
+        r.set_blend_constant(wgpu::Color::WHITE);
         r.draw(0..3, 0..1);
     }
 }
@@ -941,137 +1192,51 @@ fn pass<'a>(
     })
 }
 
-/// The first and one past the last quad that differs from what the card has.
-fn changed(old: &[Quad], new: &[Quad]) -> Option<(usize, usize)> {
-    let same = |a: &Quad, b: &Quad| bytemuck::bytes_of(a) == bytemuck::bytes_of(b);
-    let from = old.iter().zip(new).take_while(|(a, b)| same(a, b)).count();
-    let to = if old.len() == new.len() {
-        new.len() - old.iter().zip(new).rev().take_while(|(a, b)| same(a, b)).count()
-    } else {
-        new.len()
-    };
-    (from < to).then_some((from, to))
-}
-
-/// The pixels a quad may paint.
-fn bounds(q: &Quad, size: (u32, u32)) -> Option<Area> {
-    // As far as the vertex shader spreads it.
-    let grow = if q.a[3] == 1.0 { 0.0 } else { q.a[2] + 1.5 };
-    let x0 = (q.rect[0] - grow).max(q.clip[0]).floor().max(0.0) as u32;
-    let y0 = (q.rect[1] - grow).max(q.clip[1]).floor().max(0.0) as u32;
-    let x1 = ((q.rect[0] + q.rect[2] + grow).min(q.clip[2]).ceil().max(0.0) as u32).min(size.0);
-    let y1 = ((q.rect[1] + q.rect[3] + grow).min(q.clip[3]).ceil().max(0.0) as u32).min(size.1);
-    (x0 < x1 && y0 < y1).then_some([x0, y0, x1, y1])
-}
-
-fn grow(a: Area, by: u32, size: (u32, u32)) -> Area {
-    [a[0].saturating_sub(by), a[1].saturating_sub(by), (a[2] + by).min(size.0), (a[3] + by).min(size.1)]
-}
-
-/// The same part of a picture of another size, rounded outwards.
-fn scaled(a: Area, from: (u32, u32), to: (u32, u32)) -> Area {
-    let down = |v: u32, from: u32, to: u32| (u64::from(v) * u64::from(to) / u64::from(from)) as u32;
-    let up = |v: u32, from: u32, to: u32| (u64::from(v) * u64::from(to)).div_ceil(u64::from(from)) as u32;
-    [down(a[0], from.0, to.0), down(a[1], from.1, to.1), up(a[2], from.0, to.0).min(to.0), up(a[3], from.1, to.1).min(to.1)]
-}
-
-fn surface_of(a: Area) -> u64 {
-    u64::from(a[2] - a[0]) * u64::from(a[3] - a[1])
-}
-
-/// Join overlapping parts until none touches another's pixels, and no more than `most` are left.
-fn apart(areas: &mut Vec<Area>, most: usize) {
-    let join = |a: Area, b: Area| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])];
-    let overlap = |a: Area, b: Area| a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-    areas.sort_unstable_by_key(|&a| std::cmp::Reverse(surface_of(a)));
-    let mut out: Vec<Area> = vec![];
-    for &a in areas.iter() {
-        let mut a = a;
-        while let Some(i) = out.iter().position(|&b| overlap(a, b)) {
-            a = join(a, out.swap_remove(i));
-        }
-        out.push(a);
-    }
-    while out.len() > most {
-        // The two that lose the least by being one.
-        let mut best = (u64::MAX, 0, 1);
-        for i in 0..out.len() {
-            for j in i + 1..out.len() {
-                let lost = surface_of(join(out[i], out[j])).saturating_sub(surface_of(out[i]) + surface_of(out[j]));
-                if lost < best.0 {
-                    best = (lost, i, j);
-                }
-            }
-        }
-        let b = out.swap_remove(best.2);
-        let mut a = join(out.swap_remove(best.1), b);
-        while let Some(i) = out.iter().position(|&b| overlap(a, b)) {
-            a = join(a, out.swap_remove(i));
-        }
-        out.push(a);
-    }
-    *areas = out;
-}
-
-/// Where the scene of the last frame is no longer right. `base`: from this quad on there is glass
-/// that reads shapes beneath it, so all of those are drawn again. `mouse`: the pointer has moved,
-/// at this scale; it lights the rims of glass near it.
-fn damage(old: &[Quad], new: &[Quad], old_base: usize, base: usize, mouse: Option<f32>, size: (u32, u32)) -> Vec<Area> {
-    let (old_base, base) = (old_base.min(old.len()), base.min(new.len()));
-    let mut areas = vec![];
-    let key = |q: &Quad| -> [u32; 24] { bytemuck::cast(*q) };
-    // Shapes of the base that are in one frame and not in the other.
-    let mut count: FxHashMap<[u32; 24], i32> = FxHashMap::default();
-    let same = old[..old_base].iter().zip(&new[..base]).take_while(|(a, b)| key(a) == key(b)).count();
-    for q in &old[same..old_base] {
-        *count.entry(key(q)).or_default() += 1;
-    }
-    for q in &new[same..base] {
-        *count.entry(key(q)).or_default() -= 1;
-    }
-    for (q, n) in count {
-        if n != 0 {
-            areas.extend(bounds(&bytemuck::cast(q), size));
-        }
-    }
-    // A ready picture changes under the same quad.
-    areas.extend(new[..base].iter().filter(|q| q.a[3] == 3.0).filter_map(|q| bounds(q, size)));
-    areas.extend(old[old_base..].iter().chain(&new[base..]).filter_map(|q| bounds(q, size)));
-    if let Some(scale) = mouse {
-        for q in new[..base].iter().filter(|q| q.a[3] == 2.0 && q.b[3] > 0.0) {
-            let Some(a) = bounds(&Quad { a: [q.a[0], q.a[1], 0.0, q.a[3]], ..*q }, size) else { continue };
-            // Four strips along the edge, round corners included.
-            let w = (q.a[0].max(3.0 * scale) + 3.0) as u32;
-            if a[2] - a[0] <= 2 * w || a[3] - a[1] <= 2 * w {
-                areas.push(a);
-                continue;
-            }
-            areas.push([a[0], a[1], a[2], a[1] + w]);
-            areas.push([a[0], a[3] - w, a[2], a[3]]);
-            areas.push([a[0], a[1] + w, a[0] + w, a[3] - w]);
-            areas.push([a[2] - w, a[1] + w, a[2], a[3] - w]);
-        }
-    }
-    apart(&mut areas, 24);
-    areas
-}
-
-/// The parts of the pictures below that glass in `quads` reads while it is drawn into `areas`.
-fn under_glass(quads: &[Quad], areas: &[Area], scale: f32, size: (u32, u32)) -> Vec<Area> {
-    let mut read = vec![];
-    for q in quads.iter().filter(|q| q.a[3] == 2.0) {
-        let Some(glass) = bounds(&Quad { a: [q.a[0], q.a[1], 0.0, q.a[3]], ..*q }, size) else { continue };
-        // Near the rim the picture is bent: read from that far away.
-        let bend = (1.1 * q.b[0].abs() * scale).ceil() as u32 + 2;
-        for a in areas {
-            let both = [glass[0].max(a[0]), glass[1].max(a[1]), glass[2].min(a[2]), glass[3].min(a[3])];
-            if both[0] < both[2] && both[1] < both[3] {
-                read.push(grow(both, bend, size));
-            }
-        }
-    }
-    apart(&mut read, 8);
-    read
+fn pipeline(device: &wgpu::Device, layout: &wgpu::PipelineLayout, shader: &wgpu::ShaderModule, fs: &str) -> wgpu::RenderPipeline {
+    let attrs = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4, 5 => Float32x4];
+    let quad_buffers = [Some(wgpu::VertexBufferLayout {
+        array_stride: size_of::<Quad>() as u64,
+        step_mode: wgpu::VertexStepMode::Instance,
+        attributes: &attrs,
+    })];
+    let shapes = fs == "fs_quad";
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(fs),
+            layout: Some(layout),
+            vertex: wgpu::VertexState {
+                module: shader,
+                entry_point: Some(if shapes { "vs_quad" } else { "vs_full" }),
+                compilation_options: Default::default(),
+                buffers: if shapes { &quad_buffers } else { &[] },
+            },
+            primitive: wgpu::PrimitiveState {
+                topology: if shapes {
+                    wgpu::PrimitiveTopology::TriangleStrip
+                } else {
+                    wgpu::PrimitiveTopology::TriangleList
+                },
+                ..Default::default()
+            },
+            depth_stencil: None,
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: shader,
+                entry_point: Some(fs),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: if matches!(fs, "fs_background" | "fs_soften") { FINE } else { FORMAT },
+                    blend: match fs {
+                        "fs_quad" => Some(wgpu::BlendState::ALPHA_BLENDING),
+                        // The last halving of the blur comes in by as much as is asked for.
+                        "fs_up" => Some(wgpu::BlendState { color: SHARE, alpha: SHARE }),
+                        _ => None,
+                    },
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        })
 }
 
 fn quad_buffer(d: &wgpu::Device, n: usize) -> wgpu::Buffer {
@@ -1084,7 +1249,8 @@ fn quad_buffer(d: &wgpu::Device, n: usize) -> wgpu::Buffer {
 }
 
 fn texture(d: &wgpu::Device, w: u32, h: u32, format: wgpu::TextureFormat) -> Tex {
-    let usage = if format == FORMAT || format == FINE { wgpu::TextureUsages::RENDER_ATTACHMENT } else { wgpu::TextureUsages::COPY_DST };
+    let copied = if cfg!(test) { wgpu::TextureUsages::COPY_SRC } else { wgpu::TextureUsages::empty() };
+    let usage = if format == FORMAT || format == FINE { wgpu::TextureUsages::RENDER_ATTACHMENT } else { wgpu::TextureUsages::COPY_DST | copied };
     make(d, w, h, format, usage)
 }
 fn picture(d: &wgpu::Device, w: u32, h: u32) -> Tex {
@@ -1114,9 +1280,12 @@ fn targets(
     w: u32,
     h: u32,
     eco: bool,
+    plain: bool,
+    softened: bool,
     coarse: bool,
+    fine: bool,
 ) -> Targets {
-    let bind = |a: &Tex, b: &Tex| {
+    let bind3 = |a: &Tex, b: &Tex, m: &Tex| {
         d.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
             layout: l,
@@ -1126,24 +1295,36 @@ fn targets(
                 wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&b.view) },
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&fixed[0].view) },
                 wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&fixed[1].view) },
+                wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(&m.view) },
             ],
         })
     };
+    let bind = |a: &Tex, b: &Tex| bind3(a, b, b);
     // In Economy Mode only the scene is drawn; the bind-group slots need valid views, not images.
-    let (bw, bh) = if eco { (1, 1) } else { (w, h) };
+    // Without glass there is a background, but nothing looks through anything.
     let part = if coarse { 4 } else { 2 };
-    let back = texture(d, bw.div_ceil(part), bh.div_ceil(part), FINE);
-    let scene = make(d, w, h, FORMAT, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC);
+    let (sw, sh) = if eco { (1, 1) } else { (w.div_ceil(part), h.div_ceil(part)) };
+    let (bw, bh) = if plain { (1, 1) } else { (w, h) };
+    let back = texture(d, sw, sh, FINE);
+    let soft = softened.then(|| {
+        let to = texture(d, sw, sh, FINE);
+        let shown = bind(&to, &to);
+        (to, shown)
+    });
+    let scene = make(d, w, h, FORMAT, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::COPY_DST);
     let snap = make(d, bw, bh, FORMAT, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_DST);
     let mut chain: Vec<Tex> = vec![];
-    for i in 1..=4 {
+    for i in 1..=HALVES.min((bw.min(bh).max(2).ilog2() as usize).max(1)) {
         let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC;
         chain.push(make(d, bw >> i, bh >> i, FORMAT, usage));
     }
+    // On a fine screen half the pixels are more than the eye or the glass needs.
+    let middle = usize::from(fine).min(chain.len() - 1);
+    let mid = make(d, chain[middle].w, chain[middle].h, FORMAT, wgpu::TextureUsages::RENDER_ATTACHMENT);
     // The quarter-size background saves more memory than this takes.
-    let kept = (coarse && !eco).then(|| {
-        let blur = picture(d, chain[0].w, chain[0].h);
-        let bind = bind(&snap, &blur);
+    let kept = (coarse && !plain).then(|| {
+        let blur = make(d, chain[0].w, chain[0].h, FORMAT, wgpu::TextureUsages::RENDER_ATTACHMENT);
+        let bind = bind3(&snap, &blur, &mid);
         (blur, bind)
     });
     debug_assert!(chain.iter().all(|t| t.w > 0 && t.h > 0));
@@ -1152,8 +1333,11 @@ fn targets(
         bind_scene: bind(&scene, &scene),
         bind_snap: bind(&snap, &snap),
         bind_chain: chain.iter().map(|t| bind(t, t)).collect(),
-        bind_glass: bind(&snap, &chain[0]),
+        bind_glass: chain.iter().map(|c| bind3(&snap, c, &mid)).collect(),
         kept,
+        middle,
+        mid,
+        soft,
         back,
         scene,
         snap,
@@ -1164,11 +1348,6 @@ fn targets(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn quad(x: f32, y: f32, w: f32, h: f32, kind: f32) -> Quad {
-        Quad { rect: [x, y, w, h], clip: [0.0, 0.0, 1000.0, 1000.0], a: [8.0, 0.0, 0.0, kind], b: [20.0, 0.5, 0.5, 1.0], ..Default::default() }
-    }
-    const SIZE: (u32, u32) = (1000, 800);
 
     /// Frames that draw only what changed, against the same frames drawn whole: not one pixel may
     /// differ. `cargo test -p axelkeys -- --ignored redrawn_parts`
@@ -1185,7 +1364,17 @@ mod tests {
         let gfx = Gfx::new(hwnd.0 as isize, inst.0 as isize, w as u32, h as u32, false).unwrap();
         let mut ui = Ui::new(gfx, 1.0, 0.0, false);
         let mut wrong = 0;
-        for (kind, frozen, coarse) in [(Back::Silk, false, false), (Back::Gradient, false, false), (Back::Silk, true, false), (Back::Silk, false, true)] {
+        let usual = Skin::default();
+        let bent = Skin { bend: 2.0, edge: 60.0, near: 3.0, near_far: 2.5, frost: 1.0, ..usual };
+        let clear = Skin { frost: 0.0, curve: 2.0, ..usual };
+        let faint = Skin { frost: 0.3, back_blur: 0.5, quality: Quality::Medium, ..usual };
+        let looks = [
+            (Back::Silk, false, false, usual), (Back::Gradient, false, false, bent), (Back::Silk, true, false, usual), (Back::Silk, false, true, usual),
+            (Back::Gradient, false, false, clear), (Back::Silk, false, false, faint), (Back::Silk, false, false, Skin::old()), (Back::Silk, false, false, Skin { glass: false, ..usual }),
+        ];
+        for (kind, frozen, coarse, skin) in looks {
+            ui.skin = skin;
+            ui.g.set_skin(&skin);
             ui.g.set_back(kind, frozen, 0.0, 0.5);
             ui.g.set_coarse(coarse);
             let mut on = false;
@@ -1224,7 +1413,7 @@ mod tests {
                 let whole = ui.g.bgra();
                 let off = parts.chunks(4).zip(whole.chunks(4)).filter(|(a, b)| a != b).count();
                 if off > 0 {
-                    println!("{coarse} frozen {frozen} frame {k}: {off} pixels");
+                    println!("{coarse} frozen {frozen} {skin:?} frame {k}: {off} pixels");
                     wrong += 1;
                 }
             }
@@ -1277,61 +1466,5 @@ mod tests {
         ui.g.wait();
         drop(ui);
         unsafe { DestroyWindow(hwnd).unwrap() };
-    }
-
-    fn covers(areas: &[Area], x: u32, y: u32) -> bool {
-        areas.iter().any(|a| x >= a[0] && x < a[2] && y >= a[1] && y < a[3])
-    }
-
-    #[test]
-    fn parts_never_overlap() {
-        let mut areas: Vec<Area> = (0..60).map(|i| {
-            let (x, y) = ((i * 137) % 900, (i * 71) % 700);
-            [x, y, x + 20 + i % 90, y + 10 + i % 60]
-        }).collect();
-        let all = areas.clone();
-        apart(&mut areas, 6);
-        assert!(areas.len() <= 6);
-        for (i, a) in areas.iter().enumerate() {
-            for b in &areas[i + 1..] {
-                assert!(a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3], "{a:?} {b:?}");
-            }
-        }
-        for a in all {
-            assert!(covers(&areas, a[0], a[1]) && covers(&areas, a[2] - 1, a[3] - 1), "{a:?}");
-        }
-    }
-
-    #[test]
-    fn only_what_changed_is_drawn_again() {
-        let pane = quad(10.0, 10.0, 600.0, 500.0, 2.0);
-        let old = vec![pane, quad(100.0, 100.0, 50.0, 20.0, 0.0), quad(300.0, 300.0, 50.0, 20.0, 0.0)];
-        assert!(damage(&old, &old, 3, 3, None, SIZE).is_empty());
-        let mut new = old.clone();
-        new[1].rect[0] = 130.0;
-        let d = damage(&old, &new, 3, 3, None, SIZE);
-        assert!(covers(&d, 101, 110) && covers(&d, 179, 110) && !covers(&d, 320, 310) && !covers(&d, 30, 30), "{d:?}");
-        // The pointer lights the rim of the pane, not its middle.
-        let d = damage(&old, &old, 3, 3, Some(1.0), SIZE);
-        assert!(covers(&d, 11, 250) && covers(&d, 300, 509) && !covers(&d, 250, 200), "{d:?}");
-        // What was closed is cleared, also when nothing else has changed.
-        let d = damage(&old, &old[..2], 3, 3, None, SIZE);
-        assert!(covers(&d, 301, 301), "{d:?}");
-        // What lies on glass that reads it is drawn every time, moved or not.
-        let d = damage(&old, &old, 1, 1, None, SIZE);
-        assert!(covers(&d, 101, 101) && covers(&d, 301, 301) && !covers(&d, 30, 30), "{d:?}");
-        assert_eq!(changed(&old, &old), None);
-        assert_eq!(changed(&old, &new), Some((1, 2)));
-        assert_eq!(changed(&old, &new[..2]), Some((1, 2)));
-        assert_eq!(changed(&[], &old), Some((0, 3)));
-    }
-
-    #[test]
-    fn blur_is_made_only_under_glass() {
-        let lens = quad(500.0, 500.0, 100.0, 30.0, 2.0);
-        let read = under_glass(&[lens, quad(0.0, 0.0, 900.0, 700.0, 0.0)], &[[0, 0, 1000, 800]], 1.0, SIZE);
-        assert_eq!(read, [[474, 474, 626, 556]]);
-        assert!(under_glass(&[lens], &[[0, 0, 100, 100]], 1.0, SIZE).is_empty());
-        assert_eq!(scaled([3, 5, 101, 77], SIZE, (500, 400)), [1, 2, 51, 39]);
     }
 }

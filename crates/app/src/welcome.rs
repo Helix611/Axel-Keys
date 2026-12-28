@@ -271,7 +271,7 @@ fn tile(ui: &mut Ui, i: usize, r: Rect, name: &str, about: &str, on: bool) -> bo
     let (i, p) = (ui.ink(1.0), ui.on_accent(1.0));
     let col: [f32; 4] = std::array::from_fn(|n| i[n] * (1.0 - m) + p[n] * m);
     ui.text_c(L::Ink, name, r.x + 18.0, r.y + 38.0, 17.0, 640.0, col);
-    let dim = [col[0], col[1], col[2], 0.76];
+    let dim = [col[0], col[1], col[2], 0.76 + 0.18 * m];
     for (n, line) in ui.wrap(about, r.w - 34.0, 12.8, 450.0).iter().enumerate() {
         ui.text_c(L::Ink, line, r.x + 18.0, r.y + 64.0 + n as f32 * 18.0, 12.8, 450.0, dim);
     }

@@ -1,6 +1,8 @@
 //! Axel Keys © Axel (https://github.com/axelsadovv/Axel-Keys). See LICENSE.
 #![allow(dead_code)]
 mod apps;
+#[path = "../../../crates/app/src/areas.rs"]
+mod areas;
 mod backdrop;
 mod card;
 mod fx;
@@ -8,14 +10,21 @@ mod gfx;
 mod hotkey;
 mod ipc;
 mod keysound;
+#[path = "../../../crates/app/src/paint.rs"]
+mod paint;
 mod pages;
 mod rain;
 mod rating;
 mod shared;
+#[path = "../../../crates/app/src/skin.rs"]
+mod skin;
 mod store;
 mod text;
 mod typing;
 mod ui;
+mod viewfile;
+#[path = "../../../crates/app/src/views.rs"]
+mod views;
 use shared::*;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use store::UiLang;

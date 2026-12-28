@@ -1,6 +1,7 @@
 //! Glass controls. Everything is described anew each frame; only springs remember their state.
 //! Sizes here are in points: the window scale is applied when shapes are stored.
 use crate::gfx::{Frame, Gfx, Quad};
+use crate::skin::{PANE_BEND, Skin};
 use crate::text::{Face, Style, Text};
 use rustc_hash::FxHashMap;
 use std::hash::{Hash, Hasher};
@@ -84,6 +85,10 @@ pub struct Ui {
     pub tint: Option<[f32; 3]>,
     pub accent_color: Option<[f32; 3]>,
     pub eco: bool,
+    /// Glass, shapes and movement as the person set them.
+    pub skin: Skin,
+    /// How strong a shade titles need on this background, 0 for none.
+    pub halo: f32,
     /// Something is still moving, so the next frame must follow at once.
     pub moving: bool,
     pub hand: bool,
@@ -93,6 +98,8 @@ pub struct Ui {
     springs: FxHashMap<u64, Spring>,
     frame: u64,
     active: u64,
+    /// Where the slider being dragged stands on the screen.
+    pub held_at: Option<f32>,
     /// Characters for the next frame.
     later: Vec<char>,
     /// What is drawn now goes above the page, with panes, letters and lenses of its own.
@@ -113,9 +120,10 @@ fn step(dt: f32, was_moving: bool) -> f32 {
     dt.clamp(0.001, if was_moving { LONGEST } else { 0.05 })
 }
 
-/// A weight on a spring after `dt` seconds: where it is and how fast.
-fn swing(mut x: f32, mut v: f32, to: f32, stiff: f32, dt: f32) -> (f32, f32) {
-    let damp = 2.0 * stiff.sqrt() * 0.72;
+/// A weight on a spring after `dt` seconds: where it is and how fast. `bounce`: from 0, where it
+/// stops dead, to 1, where it swings; one half is the usual.
+fn swing(mut x: f32, mut v: f32, to: f32, stiff: f32, dt: f32, bounce: f32) -> (f32, f32) {
+    let damp = 2.0 * stiff.sqrt() * (1.0 - 0.56 * bounce);
     // Small steps keep it calm when a frame is late.
     let n = (dt / 0.004).ceil();
     let h = dt / n;
@@ -151,6 +159,8 @@ impl Ui {
             tint: None,
             accent_color: None,
             eco,
+            skin: Skin::default(),
+            halo: 0.0,
             moving: false,
             hand: false,
             alpha: 1.0,
@@ -158,6 +168,7 @@ impl Ui {
             springs: FxHashMap::default(),
             frame: 0,
             active: 0,
+            held_at: None,
             later: vec![],
             lifted: false,
             layers: Default::default(),
@@ -183,10 +194,11 @@ impl Ui {
         }
         self.dt = step(dt, self.moving);
         // After a pause it goes on from where it stood.
-        self.silk += if dt < 0.5 { dt as f64 } else { 0.0 };
+        self.silk += if dt < 0.5 { f64::from(dt * self.skin.back_speed) } else { 0.0 };
         self.time += dt.clamp(0.001, LONGEST);
         self.moving = false;
         self.hand = false;
+        self.held_at = None;
         self.alpha = 1.0;
         self.lifted = false;
         self.clip = rect(-50.0, -50.0, w + 100.0, h + 100.0);
@@ -210,7 +222,7 @@ impl Ui {
         f.quads.clear();
         f.snaps.clear();
         for (i, l) in self.layers.iter().enumerate() {
-            if !self.eco && i % 2 == 0 && !l.is_empty() {
+            if !self.flat() && i % 2 == 0 && !l.is_empty() {
                 f.snaps.push(f.quads.len() as u32);
             }
             f.quads.extend_from_slice(l);
@@ -223,9 +235,14 @@ impl Ui {
 
     /// The same picture over a background that has moved on. Returns false when the window is covered.
     pub fn again(&mut self, dt: f32) -> bool {
-        self.silk += if dt < 0.5 { dt as f64 } else { 0.0 };
+        self.silk += if dt < 0.5 { f64::from(dt * self.skin.back_speed) } else { 0.0 };
         let m = [self.e.mouse[0] * self.scale, self.e.mouse[1] * self.scale];
         self.g.draw(&self.last, self.silk, self.light, m, self.scale, false)
+    }
+
+    /// Panes are plain: economy mode, or the glass is switched off.
+    pub fn flat(&self) -> bool {
+        self.eco || !self.skin.glass
     }
 
     // ----- movement -----
@@ -235,12 +252,12 @@ impl Ui {
         self.spring_from(id, to, stiff, to)
     }
     pub fn spring_from(&mut self, id: u64, to: f32, stiff: f32, from: f32) -> f32 {
-        if self.eco {
+        if self.eco || !self.skin.motion {
             return to;
         }
         let s = self.springs.entry(id).or_insert(Spring { x: from, v: 0.0, frame: 0 });
         s.frame = self.frame;
-        (s.x, s.v) = swing(s.x, s.v, to, stiff, self.dt);
+        (s.x, s.v) = swing(s.x, s.v, to, stiff, self.dt * self.skin.speed, self.skin.bounce);
         let near = 0.0015 * (1.0 + to.abs());
         if (s.x - to).abs() < near && s.v.abs() < near * 10.0 {
             (s.x, s.v) = (to, 0.0);
@@ -326,6 +343,12 @@ impl Ui {
         let (c, s) = (self.clip, self.scale);
         [c.x * s, c.y * s, c.right() * s, c.bottom() * s]
     }
+    /// The rounding of a shape, as much of it as the person likes. Small round marks stay round.
+    fn rounded(&self, r: Rect, radius: f32) -> f32 {
+        let most = r.w.min(r.h) / 2.0;
+        let mark = r.w.max(r.h) < 13.0 || r.w == r.h && radius >= most && r.w < 30.0;
+        if self.skin.round == 1.0 || mark { radius } else { (radius.min(most) * self.skin.round).min(most) }
+    }
     fn faded(&self, mut c: [f32; 4]) -> [f32; 4] {
         c[3] *= self.alpha;
         c
@@ -340,7 +363,7 @@ impl Ui {
             clip: self.clip_px(),
             color: self.faded(top),
             color2: self.faded(bottom),
-            a: [radius * self.scale, 0.0, 0.0, 0.0],
+            a: [self.rounded(r, radius) * self.scale, 0.0, 0.0, 0.0],
             b: [0.0; 4],
         };
         self.put(l, q);
@@ -352,7 +375,7 @@ impl Ui {
             clip: self.clip_px(),
             color: c,
             color2: c,
-            a: [radius * self.scale, width * self.scale, 0.0, 0.0],
+            a: [self.rounded(r, radius) * self.scale, width * self.scale, 0.0, 0.0],
             b: [0.0; 4],
         };
         self.put(l, q);
@@ -385,7 +408,7 @@ impl Ui {
             clip: self.clip_px(),
             color: c,
             color2: c,
-            a: [radius * self.scale, 0.0, soft * self.scale, 0.0],
+            a: [self.rounded(r, radius) * self.scale, 0.0, soft * self.scale, 0.0],
             b: [0.0; 4],
         };
         self.put(l, q);
@@ -410,32 +433,51 @@ impl Ui {
 
     #[allow(clippy::too_many_arguments)]
     pub fn glass(&mut self, l: L, r: Rect, radius: f32, bend: f32, blur: f32, tint: [f32; 4], rim: f32, shadow: f32) {
-        if self.eco {
+        self.glass_of(l, r, radius, bend, blur, tint, rim, shadow, 0.0, [0.0; 4]);
+    }
+    /// `touch`: how much it glows under a finger, plus 2 when no letters are read through it;
+    /// `drops`: the sizes of two drops that flow into one, in the corners of `r`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn glass_of(&mut self, l: L, r: Rect, radius: f32, bend: f32, blur: f32, mut tint: [f32; 4], rim: f32, shadow: f32, touch: f32, drops: [f32; 4]) {
+        let sheet = matches!(l, L::Pane | L::Pop);
+        if self.flat() {
             // Opaque panes carry the text; lighter overlays show selection and hover.
-            let c = if matches!(l, L::Pane | L::Pop) {
+            let c = if sheet {
                 let v = 0.10 + 0.90 * self.light;
-                [v, v, v, 1.0]
+                let c = self.glass_colour().map_or([v; 3], |c| c.map(|c| v + (c - v) * 0.22));
+                [c[0], c[1], c[2], 1.0]
             } else {
                 self.ink(0.15)
             };
             self.fill(l, r, radius, c);
             // A sheet over the page has the same colour as the page's: an edge tells them apart.
-            if self.lifted && matches!(l, L::Pane) {
-                let c = self.ink(0.16);
+            if (self.lifted || !self.eco) && matches!(l, L::Pane) {
+                let c = self.ink(if self.lifted { 0.16 } else { 0.07 });
                 self.line(l, r, radius, 1.0, c);
             }
             return;
         }
+        if let Some(c) = self.glass_colour() {
+            // The dark theme keeps its glass dark and the light one pale: letters are read on it.
+            let share = if sheet { 0.30 + 0.12 * self.light } else { 0.55 };
+            (0..3).for_each(|i| tint[i] += (c[i] - tint[i]) * share);
+        }
+        let k = self.skin.density;
+        tint[3] = if k <= 0.5 { tint[3] * k * 2.0 } else { tint[3] + (1.0 - tint[3]) * (k * 2.0 - 1.0) * if sheet { 0.96 } else { 0.5 } };
         let a = self.alpha;
         let q = Quad {
             rect: self.px(r),
             clip: self.clip_px(),
             color: [tint[0], tint[1], tint[2], a],
-            color2: [0.0; 4],
-            a: [radius * self.scale, 0.0, shadow * self.scale, 2.0],
-            b: [bend, blur, tint[3], rim],
+            color2: drops.map(|v| v * self.scale),
+            a: [self.rounded(r, radius) * self.scale, touch, shadow * self.scale, 2.0],
+            // A sheet over the page: frosted up to its rim.
+            b: [bend, if sheet && !self.skin.classic && (self.lifted || matches!(l, L::Pop)) { 2.0 } else { blur }, tint[3], rim],
         };
         self.put(l, q);
+    }
+    fn glass_colour(&self) -> Option<[f32; 3]> {
+        self.skin.colour.map(|c| c.map(|v| f32::from(v) / 255.0))
     }
     /// A ready picture, in screen pixels. There is room for one in a frame.
     pub fn picture(&mut self, l: L, r: Rect, radius: f32, w: i32, h: i32, px: &[u32]) {
@@ -462,19 +504,57 @@ impl Ui {
     /// A large frosted sheet that carries text.
     pub fn pane(&mut self, r: Rect, radius: f32) {
         let t = 0.46 + 0.10 * self.light;
-        self.glass(L::Pane, r, radius, 46.0, 0.92, self.paper(t), 1.0, 22.0);
+        // The old glass let a trace of the sharp picture through.
+        let frost = if self.skin.classic { 0.92 } else { 1.0 };
+        self.glass(L::Pane, r, radius, PANE_BEND, frost, self.paper(t), 1.0, 22.0);
     }
     /// A clear droplet that moves over a sheet.
     pub fn drop(&mut self, l: L, r: Rect, strength: f32) {
+        self.drop_of(l, r, strength, 0.0, [0.0; 4]);
+    }
+    /// The same under a finger: `held` from 0 to 1 lights it from within.
+    pub fn drop_held(&mut self, l: L, r: Rect, strength: f32, held: f32) {
+        self.drop_of(l, r, strength, held.clamp(0.0, 1.0), [0.0; 4]);
+    }
+    /// The knob of a switch or a slider: nothing is written under it.
+    fn knob(&mut self, r: Rect, strength: f32, held: f32) {
+        self.drop_of(L::Lens, r, strength, 2.0 + held.clamp(0.0, 1.0), [0.0; 4]);
+    }
+    /// A drop on its way from `tail` to `head`, one above the other or side by side: while the two
+    /// are apart they hang together like water.
+    pub fn flow(&mut self, l: L, head: Rect, tail: Rect, strength: f32, held: f32) {
+        let upright = (head.y - tail.y).abs() > (head.x - tail.x).abs();
+        let (mut a, mut b) = if upright {
+            (rect(head.x, tail.y, head.w, head.h), head)
+        } else {
+            (rect(tail.x, head.y, tail.w, head.h), head)
+        };
+        if a.x + a.y > b.x + b.y {
+            (a, b) = (b, a);
+        }
+        let all = rect(a.x.min(b.x), a.y.min(b.y), a.right().max(b.right()) - a.x.min(b.x), a.bottom().max(b.bottom()) - a.y.min(b.y));
+        // One inside the other is a single drop.
+        let one = a.right() >= b.right() - 0.3 && a.bottom() >= b.bottom() - 0.3 || (all.w - head.w).max(all.h - head.h) < 0.6;
+        if one || self.flat() || self.skin.classic {
+            return self.drop_of(l, head, strength, held.clamp(0.0, 1.0), [0.0; 4]);
+        }
+        self.drop_of(l, all, strength, held.clamp(0.0, 1.0), [a.w, a.h, b.w, b.h]);
+    }
+    fn drop_of(&mut self, l: L, r: Rect, strength: f32, touch: f32, drops: [f32; 4]) {
         let v = 1.0 - self.light * 0.15;
         let tint = [v, v, v, 0.10 + 0.32 * self.light];
-        self.glass(l, r, r.h / 2.0, 16.0 * strength, 0.35, tint, 1.15, 9.0);
+        let round = if drops[1] > 0.0 { drops[1].min(drops[3]) } else { r.h } / 2.0;
+        self.glass_of(l, r, round, 16.0 * strength, 0.35, tint, 1.15, 9.0, touch, drops);
     }
 
     // ----- text -----
 
     pub fn style(&self, size: f32, weight: f32) -> Style {
-        Style { face: Face::Text, px: size * self.scale, weight }
+        Style { face: Face::Text, px: size * self.skin.text * self.scale, weight }
+    }
+    /// Larger letters keep their middle where it was, not their foot.
+    fn foot(&self, y: f32, size: f32) -> f32 {
+        y + size * (self.skin.text - 1.0) * 0.35
     }
     /// `y` is the baseline. Returns the width.
     #[allow(clippy::too_many_arguments)]
@@ -486,19 +566,19 @@ impl Ui {
     pub fn text_c(&mut self, l: L, s: &str, x: f32, y: f32, size: f32, weight: f32, c: [f32; 4]) -> f32 {
         let st = self.style(size, weight);
         let (c, clip, k) = (self.faded(c), self.clip_px(), self.scale);
-        let l = self.layer(l);
+        let (l, y) = (self.layer(l), self.foot(y, size));
         self.g.text(&mut self.layers[l], &mut self.t, s, st, x * k, y * k, c, clip) / k
     }
     /// Text in the even-width face.
     #[allow(clippy::too_many_arguments)]
     pub fn mono(&mut self, l: L, s: &str, x: f32, y: f32, size: f32, weight: f32, c: [f32; 4]) -> f32 {
-        let st = Style { face: Face::Mono, px: size * self.scale, weight };
+        let st = Style { face: Face::Mono, px: size * self.skin.text * self.scale, weight };
         let (c, clip, k) = (self.faded(c), self.clip_px(), self.scale);
-        let l = self.layer(l);
+        let (l, y) = (self.layer(l), self.foot(y, size));
         self.g.text(&mut self.layers[l], &mut self.t, s, st, x * k, y * k, c, clip) / k
     }
     pub fn mono_width(&mut self, s: &str, size: f32, weight: f32) -> f32 {
-        let st = Style { face: Face::Mono, px: size * self.scale, weight };
+        let st = Style { face: Face::Mono, px: size * self.skin.text * self.scale, weight };
         self.t.width(s, st) / self.scale
     }
     pub fn width(&mut self, s: &str, size: f32, weight: f32) -> f32 {
@@ -531,7 +611,7 @@ impl Ui {
         for word in s.split(' ') {
             let last = lines.last_mut().expect("never empty");
             let joined = if last.is_empty() { word.to_string() } else { format!("{last} {word}") };
-            let st = Style { face: Face::Text, px: size * self.scale, weight };
+            let st = self.style(size, weight);
             if !last.is_empty() && self.t.width(&joined, st) / self.scale > width {
                 lines.push(word.to_string());
             } else {
@@ -544,7 +624,7 @@ impl Ui {
     #[allow(clippy::too_many_arguments)]
     pub fn paragraph(&mut self, s: &str, x: f32, y: f32, width: f32, size: f32, weight: f32, a: f32) -> f32 {
         let lines = self.wrap(s, width, size, weight);
-        let step = (size * 1.42).round();
+        let step = (size * self.skin.text * 1.42).round();
         for (i, line) in lines.iter().enumerate() {
             self.text(L::Ink, line, x, y + i as f32 * step, size, weight, a);
         }
@@ -616,7 +696,7 @@ impl Ui {
         if p > 0.02 {
             let keep = self.alpha;
             self.alpha *= p.min(1.0);
-            self.drop(L::Lens, knob, 1.0);
+            self.knob(knob, 1.0, p);
             self.alpha = keep;
         }
         click
@@ -640,6 +720,7 @@ impl Ui {
         let (held, _) = self.press(key, rect(r.x - 10.0, cy - 16.0, r.w + 20.0, 32.0));
         let mut changed = false;
         if held {
+            self.held_at = Some(cy);
             let n = lo + ((self.e.mouse[0] - r.x) / r.w).clamp(0.0, 1.0) * (hi - lo);
             changed = (n - *v).abs() > 1e-4;
             *v = n;
@@ -671,7 +752,7 @@ impl Ui {
         if p > 0.02 {
             let keep = self.alpha;
             self.alpha *= p.min(1.0);
-            self.drop(L::Lens, knob, 1.1);
+            self.knob(knob, 1.1, p);
             self.alpha = keep;
         }
         changed
@@ -709,22 +790,25 @@ impl Ui {
         }
         let px = self.spring(key, target.0, 620.0);
         let pw = self.spring(key ^ 2, target.1, 620.0);
+        // What stays behind for a moment, and the water between.
+        let (tx, tw) = (self.spring(key ^ 6, target.0, 330.0), self.spring(key ^ 7, target.1, 330.0));
         let p = self.spring(key ^ 4, if held_any { 1.0 } else { 0.0 }, QUICK);
         // The drop stretches along its way.
         let far = ((px - target.0).abs() / 60.0).min(1.0) * 10.0;
-        if self.tinted() {
+        if *now >= names.len() {
+            // None of them: the names stand alone.
+        } else if self.tinted() {
             // The highlight colour under the glass.
             let c = self.accent(1.0);
             self.fill(L::Top, rect(px - far / 2.0, cy - 14.0, pw + far, 28.0), 14.0, c);
         }
-        self.drop(
-            L::Lens,
-            rect(px - p * 3.0 - far / 2.0, cy - 14.0 - p * 3.0, pw + p * 6.0 + far, 28.0 + p * 6.0),
-            1.0,
-        );
+        let head = rect(px - p * 3.0 - far / 2.0, cy - 14.0 - p * 3.0, pw + p * 6.0 + far, 28.0 + p * 6.0);
+        if *now < names.len() {
+            self.flow(L::Lens, head, rect(tx - p * 3.0, head.y, tw + p * 6.0, head.h), 1.0, p);
+        }
         for (i, s) in spots.iter().enumerate() {
-            let a = self.spring(key + 11 + i as u64 * 2, if i == *now { 1.0 } else { 0.62 }, QUICK);
-            let c = if self.tinted() {
+            let a = self.spring(key + 11 + i as u64 * 2, if i == *now { 1.0 } else { 0.70 }, QUICK);
+            let c = if self.tinted() && *now < names.len() {
                 // Under the colour the chosen name turns readable on it; the way is short.
                 // As much as the colour covers the name: a wide neighbour of a narrow one stays as it is.
                 let m = (((s.0 + s.1).min(px + pw) - s.0.max(px)) / s.1.max(1.0)).clamp(0.0, 1.0);
@@ -735,6 +819,16 @@ impl Ui {
             };
             self.center(L::Top, names[i], s.0 + s.1 / 2.0, cy + 4.6, 13.0, 550.0, c);
         }
+        hit
+    }
+    /// The same in letters as much smaller as it takes to fit into `room`.
+    pub fn choice_within(&mut self, key: u64, x: f32, cy: f32, names: &[&str], now: &mut usize, room: f32) -> bool {
+        let usual = self.skin.text;
+        while self.choice_width(names) > room && self.skin.text > 0.75 {
+            self.skin.text -= 0.02;
+        }
+        let hit = self.choice(key, x, cy, names, now);
+        self.skin.text = usual;
         hit
     }
     pub fn choice_width(&mut self, names: &[&str]) -> f32 {
@@ -749,7 +843,9 @@ impl Ui {
         let (held, click) = self.press(key, r);
         let p = self.spring(key, if held { 1.0 } else { 0.0 }, QUICK);
         let o = self.spring(key ^ 2, if self.hover(r) { 1.0 } else { 0.0 }, SOFT);
-        let r = r.grow(1.5 * o - 2.5 * p);
+        // Under a finger it gives like jelly: wider and flatter, and it swings back.
+        let (gx, gy) = (1.5 * o + 2.5 * p, 1.5 * o - 2.0 * p);
+        let r = rect(r.x - gx, r.y - gy, r.w + gx * 2.0, r.h + gy * 2.0);
         let c = if solid {
             let c = self.accent(1.0);
             let k = self.accent(0.16 + 0.12 * o);
@@ -757,7 +853,7 @@ impl Ui {
             self.fill(L::Ink, r, r.h / 2.0, c);
             self.on_accent(1.0)
         } else {
-            self.drop(L::Lens, r, 1.0);
+            self.drop_held(L::Lens, r, 1.0, p);
             self.ink(1.0)
         };
         self.center(if solid { L::Ink } else { L::Top }, label, x + w / 2.0, cy + 4.8, 13.5, 600.0, c);
@@ -880,7 +976,7 @@ fn movements_last_the_same_on_any_computer() {
     for stiff in [60.0, SOFT, QUICK, 1400.0, 1600.0] {
         let at = |frames: u32| {
             let dt = step(0.5 / frames as f32, true);
-            (0..frames).fold((0.0, 0.0), |(x, v), _| swing(x, v, 1.0, stiff, dt)).0
+            (0..frames).fold((0.0, 0.0), |(x, v), _| swing(x, v, 1.0, stiff, dt, 0.5)).0
         };
         let fast = at(60);
         for frames in [15, 4, 2] {

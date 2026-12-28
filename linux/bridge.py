@@ -571,7 +571,7 @@ class Session:
         self.factory = IBus.Factory.new(self.conn)
         self.factory.add_engine(NAME, Axel.__gtype__)
         obj = IBus.Component.new('org.freedesktop.IBus.AxelKeysDesktop',
-            'Axel Keys', '1.9.1', '', '', '', '', '')
+            'Axel Keys', '1.9.2', '', '', '', '', '')
         obj.add_engine(IBus.EngineDesc(name=NAME, longname='Axel Keys',
             language='en', layout='default', icon=str(BASE/'axel.png'), symbol='Ax',
             description='Axel Keys · русский и английский'))

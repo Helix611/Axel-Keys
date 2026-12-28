@@ -263,7 +263,7 @@ fn skip_keys(ui: &mut Ui, c: &mut Col) -> bool {
         return false;
     }
     c.arrive();
-    c.y += 252.0 + GAP;
+    c.y += 252.0 + space();
     true
 }
 
@@ -1062,11 +1062,11 @@ impl Trainer {
             (rating_name.as_str(), if rating > 0.0 { format!("{rating:.0}") } else { "–".into() }),
             (best_name, if best > 0.0 { format!("{best:.0}") } else { "–".into() }),
         ];
-        let w = (c.w - GAP * 3.0) / 4.0;
+        let w = (c.w - space() * 3.0) / 4.0;
         for (i, (name, v)) in tiles.into_iter().enumerate() {
             let (a, shift) = c.arrive();
             ui.alpha = a * calm;
-            let r = rect(c.x + i as f32 * (w + GAP), c.y + shift, w, 72.0);
+            let r = rect(c.x + i as f32 * (w + space()), c.y + shift, w, 72.0);
             ui.pane(r, 20.0);
             ui.text(L::Ink, &v, r.x + 16.0, r.y + 36.0, 23.0, 640.0, 1.0);
             let size = fit(ui, name, w - 28.0, 12.0);
@@ -1096,7 +1096,7 @@ impl Trainer {
                 ui.tip(format!("{next}\n{how}\n{duels}"), r.x + r.w / 2.0, r.y);
             }
         }
-        c.y += 72.0 + GAP;
+        c.y += 72.0 + space();
     }
 
     /// The best result of the author of the program, for everybody to beat, and the person's own.
@@ -1105,19 +1105,19 @@ impl Trainer {
         let (a, shift) = c.arrive();
         if !seen(ui, c.y + shift, 132.0) {
             ui.alpha = 1.0;
-            c.y += 132.0 + GAP;
+            c.y += 132.0 + space();
             return;
         }
         let sums = self.sums(set, ru);
         let (mine, rating, streak) = (sums.mine, sums.rating, sums.streak);
-        let w = (c.w - GAP) / 2.0;
+        let w = (c.w - space()) / 2.0;
         let cards = [
             ("Axel", tr("автор Axel Keys, слова 10", "the author of Axel Keys, words 10"), author.map(|x| (x.0, x.1, x.2))),
             (tr("Вы", "You"), tr("ваш рекорд", "your best"), mine.map(|m| (m.0, m.1, rating))),
         ];
         for (i, (name, about, best)) in cards.into_iter().enumerate() {
             ui.alpha = a * calm;
-            let r = rect(c.x + i as f32 * (w + GAP), c.y + shift, w, 132.0);
+            let r = rect(c.x + i as f32 * (w + space()), c.y + shift, w, 132.0);
             ui.pane(r, 24.0);
             let col = ui.accent(1.0);
             ui.fill(L::Ink, rect(r.x + 20.0, r.y + 18.0, 38.0, 38.0), 19.0, col);
@@ -1174,7 +1174,7 @@ impl Trainer {
             }
         }
         ui.alpha = 1.0;
-        c.y += 132.0 + GAP;
+        c.y += 132.0 + space();
     }
 
     fn choices(&mut self, ui: &mut Ui, c: &mut Col, set: &mut Settings, ru: bool, calm: f32) {
@@ -1211,7 +1211,7 @@ impl Trainer {
         let lw = ui.choice_width(&langs);
         let names: &[&str] = if ui.choice_width(&long) + lw + 40.0 <= r.w { &long } else { &short };
         let mut i = modes.iter().position(|m| *m == d.mode).unwrap_or(0);
-        if ui.choice(id("drill mode"), r.x + 14.0, r.y + 30.0, names, &mut i) {
+        if ui.choice_within(id("drill mode"), r.x + 14.0, r.y + 30.0, names, &mut i, r.w - lw - 40.0) {
             d.mode = modes[i];
         }
         let y = r.y + 74.0;
@@ -1338,7 +1338,7 @@ impl Trainer {
         // The card was drawn with the height of the frame before: one more frame puts it right.
         ui.moving |= self.chips_below != below;
         self.chips_below = below;
-        c.y += r.h + GAP;
+        c.y += r.h + space();
         if self.gear && d.mode != DrillMode::Rain {
             self.gear_sheet(ui, c, d, a * calm);
         }
@@ -1410,7 +1410,7 @@ impl Trainer {
             write(&shared().settings).clock_check = on;
             let _ = shared().worker.send(Job::Save);
         }
-        c.y += r.h + GAP;
+        c.y += r.h + space();
     }
 
     fn text(&mut self, ui: &mut Ui, c: &mut Col, set: &DrillSet, now: Instant) {
@@ -1433,7 +1433,7 @@ impl Trainer {
         let Some(t) = &self.test else {
             // The dictionary comes in a moment: an empty card meanwhile.
             if self.waiting {
-                c.y += r.h + GAP;
+                c.y += r.h + space();
                 return;
             }
             let note = match set.mode {
@@ -1443,7 +1443,7 @@ impl Trainer {
             };
             let col = ui.ink(0.75);
             ui.center(L::Ink, note, r.x + r.w / 2.0, r.y + r.h / 2.0, 15.0, 500.0, col);
-            c.y += r.h + GAP;
+            c.y += r.h + space();
             return;
         };
         // Above the words: time left or words done, in the colour of highlights.
@@ -1621,7 +1621,7 @@ impl Trainer {
         if stop {
             self.stop();
         }
-        c.y += r.h + GAP;
+        c.y += r.h + space();
     }
 
     fn results(&mut self, ui: &mut Ui, c: &mut Col, set: &DrillSet, ru: bool) {
@@ -1767,7 +1767,7 @@ impl Trainer {
             }
             cx += 60.0;
         }
-        c.y += r.h + GAP;
+        c.y += r.h + space();
         if self.words_open {
             self.history_of_words(ui, c);
         }
@@ -1872,7 +1872,7 @@ impl Trainer {
                 ui.tip(typed.to_string(), x + w / 2.0, y - 15.0);
             }
         }
-        c.y += r.h + GAP;
+        c.y += r.h + space();
     }
 
     /// All tests: speed over time, the best of each kind, the days of practice.
@@ -1885,7 +1885,7 @@ impl Trainer {
         let r = rect(c.x, c.y + shift, c.w, 484.0);
         if !seen(ui, r.y, r.h) {
             ui.alpha = 1.0;
-            c.y += r.h + GAP;
+            c.y += r.h + space();
             return;
         }
         let Some(sums) = &self.sums else { return };
@@ -1969,7 +1969,7 @@ impl Trainer {
             }
         }
         ui.alpha = 1.0;
-        c.y += r.h + GAP;
+        c.y += r.h + space();
     }
 
     /// The letters of the keyboard: the darker the red, the more slips.
@@ -2064,7 +2064,7 @@ impl Trainer {
                 ui.icon(L::Ink, gift.icon(), x, mid + 98.0, 14.0, col);
                 x += ui.text(L::Ink, name, x + 13.0, mid + 102.0, 13.0, 500.0, 0.72) + 46.0;
             }
-            c.y += h + GAP;
+            c.y += h + space();
             return;
         };
         let col = ui.accent_text(1.0);
@@ -2167,7 +2167,7 @@ impl Trainer {
         if stop {
             self.stop();
         }
-        c.y += h + GAP;
+        c.y += h + space();
     }
 }
 

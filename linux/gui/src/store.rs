@@ -155,6 +155,11 @@ pub struct Settings {
     pub bg_silk: Option<[u8; 3]>,
     /// Between full graphics and economy: less blur, fewer frames of the background.
     pub graphics_mid: bool,
+    /// Glass, shapes, movement.
+    pub skin: crate::skin::Skin,
+    /// Looks of the person's own.
+    #[serde(deserialize_with = "crate::views::kept")]
+    pub views: Vec<crate::views::View>,
     /// On a slow computer the program makes its own window lighter by itself.
     pub auto_light: bool,
     /// Trainer results do not count when the program's clock falls behind the clock of Windows.
@@ -223,6 +228,8 @@ impl Default for Settings {
             bg_base: None,
             bg_silk: None,
             graphics_mid: false,
+            skin: Default::default(),
+            views: Vec::new(),
             auto_light: false,
             clock_check: true,
             games: GameMode::Sound,
@@ -251,6 +258,7 @@ impl Settings {
         let new = Settings::default();
         (self.accent, self.tint, self.background) = (new.accent, new.tint, new.background);
         (self.bg_base, self.bg_silk, self.bg_dim, self.bg_blur) = (new.bg_base, new.bg_silk, new.bg_dim, new.bg_blur);
+        self.skin.take_back(&new.skin);
     }
 
     /// Keep either old opt-out when replacing two switches with a single suggestion-tuning option.

@@ -15,10 +15,15 @@ pub enum Page {
     Home,
     Train,
     Text,
+    Keys,
     Sounds,
+    Programs,
+    Design,
     Settings,
 }
 
+#[path = "design.rs"]
+mod design;
 #[path = "find.rs"]
 mod find;
 #[path = "news.rs"]
@@ -31,7 +36,10 @@ mod welcome;
 mod words;
 
 const SIDE: f32 = 236.0;
-const GAP: f32 = 14.0;
+/// Around the side panel and between the cards, as the person set it.
+fn space() -> f32 {
+    SPACE.get()
+}
 /// The first item of the side panel: the search field stands above it.
 const NAV: f32 = 140.0;
 
@@ -73,6 +81,14 @@ pub struct Pages {
     for_caps: bool,
     /// When the picture of the counts was copied.
     copied: Option<Instant>,
+    /// The name being typed for a look, whether it has the cursor, and whether the list is full.
+    look: (String, bool, bool),
+    /// When the reset of the whole look was pressed once.
+    sure: design::Sure,
+    /// The group just unfolded is being brought into view.
+    unfolding: bool,
+    /// Where the slider being dragged was when it was taken.
+    grip: Option<f32>,
 }
 
 /// The effect on a sample word, kept while the window is open.
@@ -89,6 +105,8 @@ thread_local! {
     static SAMPLE: std::cell::RefCell<Option<Sample>> = const { std::cell::RefCell::new(None) };
     /// When a page that stands still wants its next frame.
     static WAKE: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
+    /// The space between the cards, for this frame.
+    static SPACE: std::cell::Cell<f32> = const { std::cell::Cell::new(14.0) };
 }
 
 impl Drop for Pages {
@@ -133,7 +151,7 @@ impl Pages {
         // Behind other work pictures come 200 ms apart: the last flash of a key must still be wiped off.
         let flash = if crate::window::FOCUSED.load(std::sync::atomic::Ordering::Relaxed) { 400 } else { 600 };
         let live = SHARED.get().is_some_and(|s| lock(&s.live).pressed.is_some_and(|p| p.1.elapsed() < Duration::from_millis(flash)));
-        self.caret.is_none() && self.welcome.is_none() && !self.find.open && !self.drafts.typing() && !live
+        self.caret.is_none() && self.welcome.is_none() && !self.find.open && !self.drafts.typing() && !self.look.1 && !live
     }
 
     pub fn wake(&self) -> Option<Instant> {
@@ -167,6 +185,10 @@ impl Pages {
             unsaved: false,
             for_caps: false,
             copied: None,
+            look: Default::default(),
+            sure: None,
+            unfolding: false,
+            grip: None,
         }
     }
 
@@ -196,6 +218,7 @@ impl Pages {
     pub fn show(&mut self, ui: &mut Ui) -> Act {
         self.caret = None;
         WAKE.set(None);
+        SPACE.set(ui.skin.gap);
         let s = shared();
         let down = ui.e.down;
         // `old` is what is in use now, `set` the copy the page may change.
@@ -209,6 +232,13 @@ impl Pages {
         // A picture chosen in the dialog of Windows has arrived.
         if backdrop::take_new() {
             set.background = "own".into();
+        }
+        // And a look from a file, wherever the person has gone in the meantime.
+        if let Some(v) = crate::viewfile::take_new() {
+            self.look.2 = !crate::views::bring(&mut set.views, v.clone());
+            if !self.look.2 {
+                v.put_on(&mut set, backdrop::exists());
+            }
         }
         if set.welcomed < WELCOME && self.welcome.is_none() && self.page == Page::Home {
             self.welcome = Some(Default::default());
@@ -238,9 +268,9 @@ impl Pages {
 
         // A new page rises a little and fades in.
         let k = ui.spring_from(id(("page", self.page)), 1.0, 480.0, 0.0);
-        let x = SIDE + GAP * 2.0;
-        let w = (ui.w - x - GAP - 6.0).min(860.0);
-        let x = x + ((ui.w - x - GAP) - w) / 2.0;
+        let x = SIDE + space() * 2.0;
+        let w = (ui.w - x - space() - 6.0).min(860.0);
+        let x = x + ((ui.w - x - space()) - w) / 2.0;
         ui.clip = rect(SIDE, 40.0, ui.w - SIDE, ui.h - 40.0);
         let room = (self.height - (ui.h - 40.0)).max(0.0);
         self.scroll = (self.scroll - ui.e.wheel * 90.0).clamp(0.0, room);
@@ -252,11 +282,29 @@ impl Pages {
             Page::Home => self.home(ui, &mut c, &mut set),
             Page::Train => self.trainer.page(ui, &mut c, &mut set),
             Page::Text => self.text(ui, &mut c, &mut set),
+            Page::Keys => self.keys(ui, &mut c, &mut set),
             Page::Sounds => sounds(ui, &mut c, &mut set),
+            Page::Programs => {
+                title(ui, &mut c, tr("Программы", "Programs"), tr("Где исправлять, а где молчать", "Where to correct and where to keep silent"));
+                let mut k = Card::new(ui, &mut c);
+                programs(ui, &mut k, &mut set);
+                k.end(ui, &mut c);
+            }
+            Page::Design => self.design(ui, &mut c, &mut set, sc),
             Page::Settings => self.settings(ui, &mut c, &mut set, sc),
         }
         self.height = c.y - top + 34.0;
         self.reveal_result(ui, sc);
+        // A slider that changes spaces or heights moves its own row: the page follows, so that the row
+        // stays under the pointer.
+        self.grip = ui.held_at.map(|now| self.grip.unwrap_or(now));
+        if let (Some(was), Some(now)) = (self.grip, ui.held_at)
+            && (now - was).abs() > 0.3
+        {
+            self.scroll = (sc + now - was).max(0.0);
+            ui.set_spring(id(("scroll", self.page)), self.scroll);
+            ui.moving = true;
+        }
         ui.alpha = 1.0;
         if !matches!(self.page, Page::Home | Page::Train) {
             PRACTICE.store(false, SeqCst);
@@ -275,7 +323,7 @@ impl Pages {
         {
             self.scroll = to;
         }
-        let (picked, opened) = self.find.show(ui, rect(GAP + 10.0, 86.0, SIDE - GAP - 20.0, 40.0));
+        let (picked, opened) = self.find.show(ui, rect(space() + 10.0, 86.0, SIDE - space() - 20.0, 40.0));
         if opened {
             self.hush();
         }
@@ -360,7 +408,7 @@ impl Pages {
             self.trainer.stop();
             return true;
         }
-        PRACTICE.swap(false, SeqCst) || self.drafts.leave() || self.folds.open.take().is_some()
+        PRACTICE.swap(false, SeqCst) || self.drafts.leave() || std::mem::take(&mut self.look.1) || self.folds.open.take().is_some()
     }
 
     fn refresh(&mut self) {
@@ -384,9 +432,12 @@ impl Pages {
         self.scroll = 0.0;
         self.refused = None;
         crate::hotkey::record(false);
-        self.confirm = None;
+        (self.confirm, self.sure) = (None, None);
         self.drafts.leave();
-        self.folds.open = None;
+        self.look.1 = false;
+        crate::viewfile::forget();
+        // The general page is short: its one group stands open.
+        self.folds.open = (page == Page::Settings).then_some("about");
         self.reveal_updates = false;
         self.trainer = Default::default();
         TRAINING.store(false, SeqCst);
@@ -407,7 +458,7 @@ impl Pages {
     }
 
     fn side(&mut self, ui: &mut Ui, set: &Settings) {
-        ui.pane(rect(GAP, GAP, SIDE - GAP, ui.h - GAP * 2.0), 26.0);
+        ui.pane(rect(space(), space(), SIDE - space(), ui.h - space() * 2.0), 26.0);
         logo(ui, rect(32.0, 34.0, 34.0, 34.0));
         ui.text(L::Ink, "Axel Keys", 78.0, 49.0, 17.0, 650.0, 1.0);
         let on = !set.paused;
@@ -419,15 +470,19 @@ impl Pages {
         let items = [
             (Page::Home, '\u{E80F}', tr("Главная", "Home")),
             (Page::Train, '\u{E765}', tr("Тренировка", "Training")),
-            (Page::Text, '\u{E8D2}', tr("Текст", "Text")),
+            (Page::Text, '\u{E8D2}', tr("Исправление", "Correction")),
+            (Page::Keys, '\u{E75F}', tr("Клавиши", "Keys")),
             (Page::Sounds, '\u{E767}', tr("Звуки", "Sounds")),
-            (Page::Settings, '\u{E713}', tr("Настройки", "Settings")),
+            (Page::Programs, '\u{E71D}', tr("Программы", "Programs")),
+            (Page::Design, '\u{E8A1}', tr("Интерфейс", "Interface")),
+            (Page::Settings, '\u{E713}', tr("Общие", "General")),
         ];
-        let (x, w, h, y0) = (GAP + 10.0, SIDE - GAP - 20.0, 42.0, NAV);
+        let (x, w, h, y0) = (space() + 10.0, SIDE - space() - 20.0, 42.0, NAV);
         let mut now = items.iter().position(|i| i.0 == self.page).unwrap_or(0);
         let mut held_any = false;
         // Where the drop of the chosen item is now: once a frame, before the items are drawn.
         let y = ui.spring(id("nav drop"), y0 + now as f32 * (h + 2.0), 700.0);
+        let tail = ui.spring(id("nav tail"), y0 + now as f32 * (h + 2.0), 360.0);
         if ui.tinted() {
             // The highlight colour over the glass, under the names: full and bright.
             let c = ui.accent(1.0);
@@ -464,11 +519,8 @@ impl Pages {
         let to = y0 + now as f32 * (h + 2.0);
         let p = ui.spring(id("nav press"), if held_any { 1.0 } else { 0.0 }, QUICK);
         let far = ((y - to).abs() / 50.0).min(1.0);
-        ui.drop(
-            L::Lens,
-            rect(x - p * 2.0 + far * 5.0, y - p * 2.0 - far * 3.0, w + p * 4.0 - far * 10.0, h + p * 4.0 + far * 6.0),
-            1.15,
-        );
+        let head = rect(x - p * 2.0 + far * 5.0, y - p * 2.0 - far * 3.0, w + p * 4.0 - far * 10.0, h + p * 4.0 + far * 6.0);
+        ui.flow(L::Lens, head, rect(head.x, tail - p * 2.0 - far * 3.0, head.w, head.h), 1.15, p);
 
         if telegram(ui, rect(x, ui.h - 118.0, w, 42.0)) {
             setup::open_channel();
@@ -487,6 +539,7 @@ impl Pages {
         PRACTICE.store(false, SeqCst);
         TRAINING.store(false, SeqCst);
         self.drafts.leave();
+        self.look.1 = false;
         crate::hotkey::record(false);
     }
 
@@ -537,19 +590,19 @@ impl Pages {
             (tr("Принято подсказок", "Suggestions taken"), t.completed as f32, "", true),
             (tr("Исправлений оставлено", "Fixes you kept"), t.fixed as f32 * 100.0 / all.max(1) as f32, "%", all > 0),
         ];
-        let w = (c.w - GAP * 3.0) / 4.0;
+        let w = (c.w - space() * 3.0) / 4.0;
         for (i, (name, v, unit, known)) in tiles.into_iter().enumerate() {
             let (a, shift) = c.arrive();
             ui.alpha = a;
-            let r = rect(c.x + i as f32 * (w + GAP), c.y + shift, w, 96.0);
+            let r = rect(c.x + i as f32 * (w + space()), c.y + shift, w, 96.0);
             ui.pane(r, 22.0);
             let shown = ui.spring_from(id(("tile", i)), v, 34.0, 0.0);
             let text = if known { format!("{}{unit}", number(shown.round().max(0.0) as u32)) } else { "–".into() };
             ui.text(L::Ink, &text, r.x + 18.0, r.y + 47.0, 29.0, 620.0, 1.0);
-            let size = if ui.width(name, 12.5, 480.0) > w - 30.0 { 11.0 } else { 12.5 };
+            let size = 12.5 * ((w - 36.0) / ui.width(name, 12.5, 480.0)).clamp(0.7, 1.0);
             ui.text(L::Ink, name, r.x + 18.0, r.y + 73.0, size, 480.0, 0.7);
         }
-        c.y += 96.0 + GAP;
+        c.y += 96.0 + space();
         self.practice(ui, c, set);
         if !ui.eco {
             keyboard(ui, c);
@@ -640,7 +693,7 @@ impl Pages {
             ui.fill(L::Ink, rect(cx, r.y + 19.0, 2.0, 24.0), 1.0, col);
             self.caret = Some((x + w + 1.0, r.y + 19.0, 24.0));
         }
-        c.y += r.h + GAP;
+        c.y += r.h + space();
     }
 
     // ----- learning -----
@@ -659,8 +712,16 @@ impl Pages {
     // ----- text -----
 
     fn text(&mut self, ui: &mut Ui, c: &mut Col, set: &mut Settings) {
-        title(ui, c, tr("Текст", "Text"), "");
+        title(ui, c, tr("Исправление", "Correction"), "");
         let mut k = Card::new(ui, c);
+        let mut on = !set.paused;
+        let about = tr(
+            "Выключенное ничего не читает и не меняет: ни исправлений, ни подсказок, ни звуков клавиш",
+            "Off, nothing is read or changed: no corrections, no suggestions, no key sounds",
+        );
+        if k.toggle(ui, tr("Автоисправление", "Autocorrect"), about, &mut on) {
+            set.paused = !on;
+        }
         let names = [tr("Бережно", "Careful"), tr("Баланс", "Balanced"), tr("Смело", "Bold")];
         let b = set.options.boldness;
         let mut mode = if b < 0.12 { 0 } else if b < 0.4 { 1 } else { 2 };
@@ -681,7 +742,8 @@ impl Pages {
             &mut set.suggest,
         );
         k.end(ui, c);
-        let f = &mut self.folds;
+        let mut folds = std::mem::take(&mut self.folds);
+        let f = &mut folds;
         section(ui, c, f, "typos", '\u{E8FB}', tr("Что исправлять", "What to correct"), tr("Опечатки, раскладка, пробелы", "Typos, layout, spaces"), |ui, k| {
             typos(ui, k, set)
         });
@@ -692,30 +754,133 @@ impl Pages {
         section(ui, c, f, "words", '\u{E734}', tr("Мои слова", "My words"), tr("Свой словарь, сокращения и чёрный список", "Own words, shortcuts and a blacklist"), |ui, k| {
             words::page(ui, k, set, d)
         });
-        section(ui, c, f, "suggest", '\u{E945}', tr("Подсказки", "Suggestions"), tr("Клавиша, задержка, длина", "Key, delay, length"), |ui, k| {
+        section(ui, c, f, "suggest", '\u{E945}', tr("Подсказки", "Suggestions"), tr("Задержка, длина", "Delay, length"), |ui, k| {
             suggest(ui, k, set)
         });
-        section(ui, c, f, "undo", '\u{E7A7}', tr("Отмена и подтверждение", "Undo and confirm"), tr("Двойной Shift, Backspace, Enter", "Double Shift, Backspace, Enter"), |ui, k| {
+        section(ui, c, f, "undo", '\u{E7A7}', tr("Отмена и подтверждение", "Undo and confirm"), tr("Backspace, Enter, вопрос перед заменой", "Backspace, Enter, asking first"), |ui, k| {
             undo(ui, k, set)
         });
+        section(ui, c, f, "learn", '\u{E7BE}', tr("Дообучение подсказок", "Learning"), tr("Подстраиваются под вас на этом компьютере", "Suggestions adapt to you on this computer"), |ui, k| {
+            self.learn(ui, k, set)
+        });
+        self.folds = folds;
+    }
+
+    // ----- keys -----
+
+    /// Every key that tells the program something, in one place.
+    fn keys(&mut self, ui: &mut Ui, c: &mut Col, set: &mut Settings) {
+        use crate::hotkey::{self, USUAL};
+        title(ui, c, tr("Клавиши", "Keys"), "");
+        let mut k = Card::new(ui, c);
+        let names = ["Tab", "→", tr("Правый Alt", "Right Alt")];
+        k.choice(
+            ui,
+            tr("Принять подсказку", "Take a suggestion"),
+            tr("Когда подсказки нет, клавиша работает как обычно", "Without a suggestion the key works as usual"),
+            &names,
+            &[AcceptKey::Tab, AcceptKey::Right, AcceptKey::RightAlt],
+            &mut set.accept,
+        );
+        let names = [tr("Двойной Shift", "Double Shift"), "Ctrl+Alt+Z", "Ctrl+Alt+Backspace", tr("Нет", "None")];
+        k.choice(
+            ui,
+            tr("Своё слово или исправленное", "Your word or the corrected one"),
+            tr("Первый раз вернёт ваше слово, второй раз исправленное", "Once brings your word back, twice the corrected one"),
+            &names,
+            &[UndoKey::DoubleShift, UndoKey::CtrlAltZ, UndoKey::CtrlAltBackspace, UndoKey::Off],
+            &mut set.undo,
+        );
+        k.end(ui, c);
+        let mut k = Card::new(ui, c);
+        let taken = hotkey::TAKEN.load(SeqCst);
+        let about = tr("Включает и выключает автоисправление в любой программе", "Switches autocorrect on and off in every program");
+        self.chord_row(ui, &mut k, false, tr("Сочетание клавиш", "Key combination"), about, taken, &mut set.hotkey, Some(USUAL), set.caps_hotkey);
+        let taken = hotkey::CAPS_TAKEN.load(SeqCst);
+        let about = tr(
+            "Выделенное или последнее слово в КАПС и обратно",
+            "The selection or the last word to CAPITALS and back",
+        );
+        self.chord_row(ui, &mut k, true, tr("КАПС по сочетанию", "Capitals by combination"), about, taken, &mut set.caps_hotkey, None, set.hotkey);
+        k.choice(
+            ui,
+            tr("Раскладка одной клавишей", "Layout by one key"),
+            tr(
+                "Короткое нажатие без других клавиш переключает язык",
+                "A short tap on its own switches the language",
+            ),
+            &[tr("Выключено", "Off"), tr("Левый Ctrl", "Left Ctrl"), tr("Правый Ctrl", "Right Ctrl")],
+            &[LayoutKey::Off, LayoutKey::LeftCtrl, LayoutKey::RightCtrl],
+            &mut set.layout_key,
+        );
+        k.end(ui, c);
+    }
+
+    // ----- interface -----
+
+    fn design(&mut self, ui: &mut Ui, c: &mut Col, set: &mut Settings, sc: f32) {
+        title(ui, c, tr("Интерфейс", "Interface"), "");
+        let mut k = Card::new(ui, c);
+        design::head(ui, &mut k, set, &mut self.sure);
+        k.end(ui, c);
+        if let Some(at) = self.sure {
+            // The armed button lets go by itself.
+            WAKE.set(Some(at + Duration::from_secs(4)));
+        }
+        let f = &mut self.folds;
+        let was = f.open;
+        let mut heads = vec![];
+        let look = &mut self.look;
+        type Shelf = (&'static str, char, (&'static str, &'static str), (&'static str, &'static str));
+        let shelves: [Shelf; 9] = [
+            ("glass", '\u{E81E}', ("Настройка стекла", "Setting up the glass"), ("Преломление, кромка, матовость, свет", "Bending, edge, frost, light")),
+            ("near", '\u{E8B0}', ("Подсветка у мыши", "Light at the pointer"), ("Цвет и яркость кромок рядом с курсором", "Colour and brightness of the rims near it")),
+            ("shape", '\u{E9E9}', ("Форма и размер", "Shape and size"), ("Углы, отступы, текст, масштаб", "Corners, spaces, text, scale")),
+            ("colors", '\u{E771}', ("Цвета", "Colours"), ("Выделение и текст", "Highlights and text")),
+            ("back", '\u{E91B}', ("Фон", "Background"), ("Шёлк, цвета, своя картинка, яркость, скорость", "Silk, colours, own picture, brightness, speed")),
+            ("motion", '\u{E916}', ("Движение", "Movement"), ("Скорость и упругость анимаций", "Speed and springiness of the animations")),
+            ("look", '\u{E790}', ("Анимация исправления", "Correction effect"), ("Вид, цвет, скорость", "Look, colour, speed")),
+            ("power", '\u{EC4A}', ("Качество и нагрузка", "Quality and load"), ("Для слабых компьютеров", "For weak computers")),
+            ("views", '\u{E74E}', ("Свои виды", "Your own looks"), ("Сохранить, переключить, поделиться", "Keep, switch, share")),
+        ];
+        for (key, icon, name, about) in shelves {
+            heads.push((key, c.y));
+            section(ui, c, f, key, icon, tr(name.0, name.1), tr(about.0, about.1), |ui, k| match key {
+                "glass" => design::glass(ui, k, set),
+                "near" => design::near(ui, k, set),
+                "shape" => design::shape(ui, k, set),
+                "colors" => design::colours(ui, k, set),
+                "back" => background(ui, k, set),
+                "motion" => design::motion(ui, k, set),
+                "look" => self::look(ui, k, set),
+                "power" => design::power(ui, k, set),
+                _ => design::own(ui, k, set, &mut look.0, &mut look.1, &mut look.2),
+            });
+        }
+        if f.open != Some("views") {
+            look.1 = false;
+        }
+        // A group unfolded low on the page rises, so that what it holds can be seen.
+        self.unfolding = f.open.is_some() && (f.open != was || self.unfolding) && ui.e.wheel == 0.0 && !ui.e.down;
+        if self.unfolding
+            && let Some((key, top)) = heads.into_iter().find(|h| Some(h.0) == f.open)
+        {
+            let tall = f.tall.get(key).copied().unwrap_or(0.0) + 74.0;
+            let to = (top + tall + 16.0 - ui.h).min(top - 58.0).max(0.0);
+            // The other group may still be folding away above it.
+            self.unfolding = ui.moving && f.tall.contains_key(key);
+            if to > 1.0 {
+                self.scroll = sc + to;
+                ui.moving = true;
+            }
+        }
     }
 
     // ----- settings -----
 
     fn settings(&mut self, ui: &mut Ui, c: &mut Col, set: &mut Settings, sc: f32) {
-        title(ui, c, tr("Настройки", "Settings"), "");
+        title(ui, c, tr("Общие", "General"), "");
         let mut k = Card::new(ui, c);
-        self.switch(ui, &mut k, set);
-        k.end(ui, c);
-        let mut k = Card::new(ui, c);
-        k.choice(
-            ui,
-            tr("Тема", "Theme"),
-            "",
-            &[tr("Тёмная", "Dark"), tr("Светлая", "Light"), tr("Системная", "System")],
-            &[Theme::Dark, Theme::Light, Theme::System],
-            &mut set.theme,
-        );
         k.choice(
             ui,
             tr("Язык", "Language"),
@@ -724,22 +889,10 @@ impl Pages {
             &[UiLang::Auto, UiLang::Ru, UiLang::En],
             &mut set.lang,
         );
-        k.toggle(ui, tr("Эконом-режим", "Economy mode"), tr("Без анимации и фонового обучения", "No animations or background training"), &mut set.eco);
+        k.toggle(ui, tr("Эконом-режим", "Economy mode"), tr("Без стекла, анимаций и фонового обучения", "No glass, animations or background training"), &mut set.eco);
         k.end(ui, c);
         let mut folds = std::mem::take(&mut self.folds);
         let f = &mut folds;
-        section(ui, c, f, "colors", '\u{E771}', tr("Цвета и фон", "Colours and background"), tr("Выделение, текст, картинка, графика", "Highlights, text, picture, graphics"), |ui, k| {
-            appearance(ui, k, set)
-        });
-        section(ui, c, f, "look", '\u{E790}', tr("Анимация исправления", "Correction effect"), tr("Вид, цвет, скорость", "Look, colour, speed"), |ui, k| {
-            look(ui, k, set)
-        });
-        section(ui, c, f, "apps", '\u{E71D}', tr("Программы", "Programs"), tr("Где работать, а где молчать", "Where to work and where to keep silent"), |ui, k| {
-            programs(ui, k, set)
-        });
-        section(ui, c, f, "learn", '\u{E7BE}', tr("Дообучение подсказок", "Learning"), tr("Подстраиваются под вас на этом компьютере", "Suggestions adapt to you on this computer"), |ui, k| {
-            self.learn(ui, k, set)
-        });
         let was_open = f.open == Some("about");
         let about_y = c.y;
         section(ui, c, f, "about", '\u{E946}', tr("О программе", "About"), concat!("Axel Keys ", env!("CARGO_PKG_VERSION")), |ui, k| {
@@ -758,39 +911,6 @@ impl Pages {
             }
         }
         self.folds = folds;
-    }
-
-    /// The whole help off and on, and the keys that do it from anywhere.
-    fn switch(&mut self, ui: &mut Ui, k: &mut Card, set: &mut Settings) {
-        use crate::hotkey::{self, USUAL};
-        let mut on = !set.paused;
-        let about = tr(
-            "Выключенное ничего не читает и не меняет: ни исправлений, ни подсказок, ни звуков клавиш",
-            "Off, nothing is read or changed: no corrections, no suggestions, no key sounds",
-        );
-        if k.toggle(ui, tr("Автоисправление", "Autocorrect"), about, &mut on) {
-            set.paused = !on;
-        }
-        let taken = hotkey::TAKEN.load(SeqCst);
-        let about = tr("Включает и выключает в любой программе", "Switches on and off in every program");
-        self.chord_row(ui, k, false, tr("Сочетание клавиш", "Key combination"), about, taken, &mut set.hotkey, Some(USUAL), set.caps_hotkey);
-        let taken = hotkey::CAPS_TAKEN.load(SeqCst);
-        let about = tr(
-            "Выделенное или последнее слово в КАПС и обратно",
-            "The selection or the last word to CAPITALS and back",
-        );
-        self.chord_row(ui, k, true, tr("КАПС по сочетанию", "Capitals by combination"), about, taken, &mut set.caps_hotkey, None, set.hotkey);
-        k.choice(
-            ui,
-            tr("Раскладка одной клавишей", "Layout by one key"),
-            tr(
-                "Короткое нажатие без других клавиш переключает язык",
-                "A short tap on its own switches the language",
-            ),
-            &[tr("Выключено", "Off"), tr("Левый Ctrl", "Left Ctrl"), tr("Правый Ctrl", "Right Ctrl")],
-            &[LayoutKey::Off, LayoutKey::LeftCtrl, LayoutKey::RightCtrl],
-            &mut set.layout_key,
-        );
     }
 
     /// A combination of keys to be chosen: for switching off, or for capitals.
@@ -916,25 +1036,22 @@ fn sounds(ui: &mut Ui, c: &mut Col, set: &mut Settings) {
     if set.sound && !was.1 {
         crate::ipc::action(5);
     }
-    let volume = format!("{}  {:.0} %", tr("Громкость", "Volume"), set.keys_volume * 100.0);
-    let r = k.row(ui, &volume, "", 250.0);
-    ui.slider(id("keys volume"), rect(r.right() - 220.0, r.y, 205.0, r.h), &mut set.keys_volume, 0.05, 1.0);
-    let r = k.row(ui, tr("Высота звука", "Pitch"), "", 250.0);
-    ui.slider(id("keys tone"), rect(r.right() - 220.0, r.y, 205.0, r.h), &mut set.keys_tone, 0.6, 1.5);
-    let r = k.row(ui, tr("Длина звука", "Length"), "", 250.0);
-    ui.slider(id("keys length"), rect(r.right() - 220.0, r.y, 205.0, r.h), &mut set.keys_length, 0.15, 1.0);
-    let r = k.row(ui, tr("Живость: насколько нажатия разные", "Liveliness: how much presses differ"), "", 250.0);
-    ui.slider(id("keys vary"), rect(r.right() - 220.0, r.y, 205.0, r.h), &mut set.keys_vary, 0.0, 1.0);
+    let u = Settings::default();
+    let percent = design::percent;
+    design::line(ui, &mut k, tr("Громкость", "Volume"), "", &mut set.keys_volume, 0.05, 1.0, u.keys_volume, percent);
+    design::line(ui, &mut k, tr("Высота звука", "Pitch"), "", &mut set.keys_tone, 0.6, 1.5, u.keys_tone, percent);
+    design::line(ui, &mut k, tr("Длина звука", "Length"), "", &mut set.keys_length, 0.15, 1.0, u.keys_length, percent);
+    design::line(ui, &mut k, tr("Живость: насколько нажатия разные", "Liveliness: how much presses differ"), "", &mut set.keys_vary, 0.0, 1.0, u.keys_vary, percent);
     k.toggle(ui, tr("Пробел и Enter звучат ниже", "Space and Enter sound lower"), "", &mut set.keys_large);
     k.end(ui, c);
 
-    let w = (c.w - GAP) / 2.0;
+    let w = (c.w - space()) / 2.0;
     for (i, (name, about)) in crate::keysound::names().into_iter().enumerate() {
         if i % 2 == 0 {
             let (a, _) = c.arrive();
             ui.alpha = a;
         }
-        let r = rect(c.x + (i % 2) as f32 * (w + GAP), c.y + (i / 2) as f32 * 72.0, w, 60.0);
+        let r = rect(c.x + (i % 2) as f32 * (w + space()), c.y + (i / 2) as f32 * 72.0, w, 60.0);
         let key = id(("key set", i));
         let on = set.keys_set as usize == i;
         let (held, click) = ui.press(key, r);
@@ -1017,16 +1134,6 @@ fn signs(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
 }
 
 fn undo(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
-    let names = [tr("Двойной Shift", "Double Shift"), "Ctrl+Alt+Z", "Ctrl+Alt+Backspace", tr("Нет", "None")];
-    let keys = [UndoKey::DoubleShift, UndoKey::CtrlAltZ, UndoKey::CtrlAltBackspace, UndoKey::Off];
-    k.choice(
-        ui,
-        tr("Своё слово или исправленное", "Your word or the corrected one"),
-        tr("Первый раз вернёт ваше слово, второй раз исправленное", "Once brings your word back, twice the corrected one"),
-        &names,
-        &keys,
-        &mut set.undo,
-    );
     let key = match set.accept {
         AcceptKey::Tab => "Tab",
         AcceptKey::Right => "→",
@@ -1049,9 +1156,8 @@ fn undo(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
             (tr("Спрашивать перед заменой", "Ask before a change"), &ask, &mut set.confirm_fixes),
         ],
     );
-    let name = format!("{}  {:.0} %", tr("Чувствительность", "Sensitivity"), set.options.boldness * 100.0);
-    let r = k.row(ui, &name, "", 250.0);
-    ui.slider(id("bold"), rect(r.right() - 220.0, r.y, 205.0, r.h), &mut set.options.boldness, 0.0, 1.0);
+    let u = Settings::default();
+    design::line(ui, k, tr("Чувствительность", "Sensitivity"), "", &mut set.options.boldness, 0.0, 1.0, u.options.boldness, design::percent);
 }
 
 fn suggest(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
@@ -1064,15 +1170,6 @@ fn suggest(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
     let about = format!("{:.0} {}", set.suggest_delay, tr("мс после последней клавиши", "ms after the last key"));
     let r = k.row(ui, tr("Задержка", "Delay"), &about, 250.0);
     ui.slider(id("delay"), rect(r.right() - 220.0, r.y, 205.0, r.h), &mut set.suggest_delay, 5.0, 500.0);
-    let names = ["Tab", "→", tr("Правый Alt", "Right Alt")];
-    k.choice(
-        ui,
-        tr("Принять подсказку", "Take a suggestion"),
-        tr("Когда подсказки нет, клавиша работает как обычно", "Without a suggestion the key works as usual"),
-        &names,
-        &[AcceptKey::Tab, AcceptKey::Right, AcceptKey::RightAlt],
-        &mut set.accept,
-    );
 }
 
 fn programs(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
@@ -1120,70 +1217,38 @@ fn look(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
         );
         preview(ui, k, set);
         colours(ui, k, set);
-        let mut line = |ui: &mut Ui, name: &str, about: &str, v: &mut f32, lo: f32, hi: f32| {
-            let r = k.row(ui, name, about, 250.0);
-            ui.slider(id(("look", name)), rect(r.right() - 220.0, r.y, 205.0, r.h), v, lo, hi);
-            r
-        };
-        line(ui, tr("Насыщенность", "Saturation"), "", &mut set.effect_sat, 0.0, 1.0);
-        line(
-            ui,
-            tr("Перелив", "Colour change"),
-            tr(
-                "В середине один цвет, к краям он уходит в соседние",
-                "One colour in the middle, neighbouring ones to the sides",
-            ),
-            &mut set.effect_shift,
-            -1.0,
-            1.0,
-        );
-        line(ui, tr("Скорость", "Speed"), &about, &mut set.effect_speed, 0.5, 4.0);
-        line(ui, tr("Размер", "Size"), "", &mut set.effect_size, 0.6, 1.5);
-        line(ui, tr("Яркость", "Brightness"), "", &mut set.effect_bright, 0.2, 1.0);
-        line(ui, tr("Свечение букв", "Glow of the letters"), "", &mut set.effect_glow, 0.0, 2.0);
+        use design::{line, percent};
+        let u = Settings::default();
+        let signed = |v: f32| if v.abs() < 0.005 { percent(0.0) } else { format!("{:+.0} %", v * 100.0) };
+        line(ui, k, tr("Насыщенность", "Saturation"), "", &mut set.effect_sat, 0.0, 1.0, u.effect_sat, percent);
+        let many = tr("В середине один цвет, к краям он уходит в соседние", "One colour in the middle, neighbouring ones to the sides");
+        line(ui, k, tr("Перелив", "Colour change"), many, &mut set.effect_shift, -1.0, 1.0, u.effect_shift, signed);
+        line(ui, k, tr("Скорость", "Speed"), &about, &mut set.effect_speed, 0.5, 4.0, u.effect_speed, percent);
+        line(ui, k, tr("Размер", "Size"), "", &mut set.effect_size, 0.6, 1.5, u.effect_size, percent);
+        line(ui, k, tr("Яркость", "Brightness"), "", &mut set.effect_bright, 0.2, 1.0, u.effect_bright, percent);
+        line(ui, k, tr("Свечение букв", "Glow of the letters"), "", &mut set.effect_glow, 0.0, 2.0, u.effect_glow, percent);
         let (trail, density) = match set.effect {
             Effect::Flourish => (tr("Как долго остаётся", "How long it stays"), tr("Толщина пера", "Width of the pen")),
             Effect::Watercolor => (tr("Как долго сохнет", "How long it dries"), tr("Густота краски", "Thickness of the paint")),
             Effect::Echo => (tr("Как далеко расходится", "How far it spreads"), tr("Сколько линий", "Number of lines")),
             _ => (tr("Как долго горит", "How long it shines"), tr("Частота перелива", "Stripes of colour")),
         };
-        let r = line(ui, trail, "", &mut set.effect_trail, 0.3, 2.0);
+        let r = line(ui, k, trail, "", &mut set.effect_trail, 0.3, 2.0, u.effect_trail, percent);
         find::mark(tr("Длительность следа", "Trail"), r);
-        let r = line(ui, density, "", &mut set.effect_density, 0.3, 2.0);
+        let r = line(ui, k, density, "", &mut set.effect_density, 0.3, 2.0, u.effect_density, percent);
         find::mark(tr("Густота следа", "Density"), r);
-        let mut usual = Settings::default();
-        usual.effect = set.effect;
-        let label = tr("Сбросить", "Reset");
-        let w = ui.button_width(label);
-        let r = k.row(ui, tr("Вернуть обычный вид", "Back to the usual look"), "", w);
-        if ui.button(id("usual look"), r.right() - w, r.y + r.h / 2.0, label, false) {
-            set.effect_hue = usual.effect_hue;
-            set.effect_sat = usual.effect_sat;
-            set.effect_shift = usual.effect_shift;
-            set.effect_speed = usual.effect_speed;
-            set.effect_size = usual.effect_size;
-            set.effect_bright = usual.effect_bright;
-            set.effect_glow = usual.effect_glow;
-            set.effect_trail = usual.effect_trail;
-            set.effect_density = usual.effect_density;
+        let look = |s: &Settings| [s.effect_hue, s.effect_sat, s.effect_shift, s.effect_speed, s.effect_size, s.effect_bright, s.effect_glow, s.effect_trail, s.effect_density];
+        if design::back(ui, k, "look", look(set) != look(&u)) {
+            [
+                set.effect_hue, set.effect_sat, set.effect_shift, set.effect_speed, set.effect_size, set.effect_bright, set.effect_glow,
+                set.effect_trail, set.effect_density,
+            ] = look(&u);
         }
     }
 }
 
-/// Colours of the window, what is behind it and how hard the graphics card works.
-fn appearance(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
-    let label = tr("Сбросить", "Reset");
-    let w = ui.button_width(label);
-    let about = tr("Обычный шёлк и обычные цвета фона, текста и выделения", "The usual silk and the usual colours of background, text and highlights");
-    let r = k.row(ui, tr("Вернуть обычные цвета", "Back to the usual colours"), about, w);
-    if ui.button(id("usual colours"), r.right() - w, r.y + r.h / 2.0, label, false) {
-        set.usual_colours();
-    }
-    let usual = 1.0 - ui.light;
-    let text = ui.ink(1.0);
-    swatches(ui, k, "accent", tr("Цвет выделения", "Highlight colour"), (tr("Как текст", "Same as text"), [text[0], text[1], text[2]]), &backdrop::ACCENTS, &mut set.accent);
-    swatches(ui, k, "tint", tr("Цвет текста", "Text colour"), (tr("Обычный", "Usual"), [usual; 3]), &backdrop::TINTS, &mut set.tint);
-
+/// What lies behind the panes.
+fn background(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
     const KINDS: [&str; 4] = ["", "builtin:flat", "builtin:gradient", "own"];
     let names = [tr("Шёлк", "Silk"), tr("Однотонный", "Flat"), tr("Градиент", "Gradient"), tr("Своя картинка", "Own picture")];
     let was = KINDS.iter().position(|k| *k == set.background).unwrap_or(0);
@@ -1223,28 +1288,12 @@ fn appearance(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
         set.background.clear();
     }
     if own {
-        let name = format!("{}  {:.0} %", tr("Затемнение", "Dimming"), set.bg_dim * 100.0);
-        let r = k.row(ui, &name, "", 250.0);
-        ui.slider(id("background dim"), rect(r.right() - 220.0, r.y, 205.0, r.h), &mut set.bg_dim, 0.0, 0.9);
-        let name = format!("{}  {:.0} %", tr("Размытие", "Blur"), set.bg_blur * 100.0);
-        let r = k.row(ui, &name, "", 250.0);
-        ui.slider(id("background blur"), rect(r.right() - 220.0, r.y, 205.0, r.h), &mut set.bg_blur, 0.0, 1.0);
+        let u = Settings::default();
+        design::line(ui, k, tr("Затемнение", "Dimming"), "", &mut set.bg_dim, 0.0, 0.9, u.bg_dim, design::percent);
+        design::line(ui, k, tr("Размытие", "Blur"), "", &mut set.bg_blur, 0.0, 1.0, u.bg_blur, design::percent);
     }
 
-    k.choice(
-        ui,
-        tr("Графика", "Graphics"),
-        tr("Средняя: для слабых видеокарт, фон не движется", "Medium: for weak graphics cards, the background stands still"),
-        &[tr("Полная", "Full"), tr("Средняя", "Medium")],
-        &[false, true],
-        &mut set.graphics_mid,
-    );
-    let about = if crate::window::lightened() {
-        tr("Сейчас фон рисуется проще: компьютер не успевает", "The background is drawn simpler now: this computer cannot keep up")
-    } else {
-        tr("Если компьютер не успевает, фон рисуется проще, но остаётся", "If the computer cannot keep up, the background is drawn simpler but stays")
-    };
-    k.toggle(ui, tr("Сама облегчать графику", "Lighten graphics by itself"), about, &mut set.auto_light);
+    design::background(ui, k, set);
 }
 
 /// Colours of the silk and of the base under it: ready pairs, then each one by itself.
@@ -1272,7 +1321,7 @@ fn silk_colours(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
             let part = dot.grow(-dot.w * share);
             ui.fill(L::Ink, part, part.h / 2.0, [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0, 1.0]);
         }
-        let edge = ui.ink(0.25);
+        let edge = ui.ink(0.42);
         ui.line(L::Ink, dot, dot.h / 2.0, 1.0, edge);
         if p > 0.02 {
             let c = ui.ink(p.min(1.0));
@@ -1348,6 +1397,8 @@ fn swatches(
         "accent" => 0,
         "tint" => 1,
         "silk" => 2,
+        "glass" => 4,
+        "near" => 5,
         _ => 3,
     };
     if let Some(c) = backdrop::take_colour(row) {
@@ -1380,7 +1431,7 @@ fn swatches(
                 }
             }
         }
-        let edge = ui.ink(0.25);
+        let edge = ui.ink(0.42);
         ui.line(L::Ink, dot, dot.h / 2.0, 1.0, edge);
         if p > 0.02 {
             let c = ui.ink(p.min(1.0));
@@ -1411,7 +1462,7 @@ fn swatches(
         let o = ui.spring(key ^ 2, if ui.hover(spot) { 1.0 } else { 0.0 }, QUICK).clamp(0.0, 1.0);
         let dot = spot.grow(-4.0 + o);
         ui.fill(L::Ink, dot, dot.h / 2.0, [shown[0], shown[1], shown[2], 1.0]);
-        let edge = ui.ink(0.25);
+        let edge = ui.ink(0.42);
         ui.line(L::Ink, dot, dot.h / 2.0, 1.0, edge);
         if p > 0.02 {
             let c = ui.ink(p.min(1.0));
@@ -1587,7 +1638,7 @@ fn keys(ui: &mut Ui, c: &mut Col, name: &str, note: &str, ru: bool, mut tone: im
         }
     }
     key(ui, ' ', rect(r.x + r.w / 2.0 - 150.0, r.y + 66.0 + 3.0 * (kh + gap), 300.0, 34.0));
-    c.y += r.h + GAP;
+    c.y += r.h + space();
 }
 
 /// Why the help keeps silent in the program that was in front last; None when it works there.
@@ -1686,7 +1737,7 @@ fn chart(ui: &mut Ui, c: &mut Col, days: &[u32], any: bool, copied: bool) -> boo
             ui.tip(format!("{} {n}\n{name}", number(d)), cx, y.min(y1 - 4.0));
         }
     }
-    c.y += r.h + GAP;
+    c.y += r.h + space();
     share
 }
 
@@ -1716,6 +1767,12 @@ impl Col {
 
 fn title(ui: &mut Ui, c: &mut Col, name: &str, about: &str) {
     (ui.alpha, _) = c.arrive();
+    if ui.halo > 0.0 {
+        // The title lies on the background itself: a bright one gets a soft shade under it.
+        let w = ui.width(name, 30.0, 660.0);
+        let shade = ui.paper(ui.halo);
+        ui.glow(L::Pane, rect(c.x - 8.0, c.y - 4.0, w + 24.0, 38.0), 19.0, 22.0, shade);
+    }
     ui.text(L::Ink, name, c.x + 4.0, c.y + 24.0, 30.0, 660.0, 1.0);
     c.y += 40.0;
     if !about.is_empty() {
@@ -1746,7 +1803,9 @@ impl Card {
         let width = self.w - 36.0 - if control > 0.0 { control + 16.0 } else { 0.0 };
         let y = self.y;
         let lines = if about.is_empty() { vec![] } else { ui.wrap(about, width, 12.8, 450.0) };
-        let h = if about.is_empty() { 52.0 } else { lines.len() as f32 * 18.0 + 40.0 };
+        // Larger letters take more room, and rows may be asked to be higher or lower.
+        let (pad, more, step) = ((ui.skin.rows - 1.0) * 24.0, ui.skin.text - 1.0, 18.0 * ui.skin.text);
+        let h = pad * 2.0 + if about.is_empty() { 52.0 + more * 14.0 } else { lines.len() as f32 * step + 40.0 + more * 20.0 };
         // The row under the mouse lights up a little.
         let here = rect(self.x + 6.0, y, self.w - 12.0, h);
         let o = ui.spring(id(("row", name)), if control > 0.0 && ui.hover(here) { 1.0 } else { 0.0 }, SOFT);
@@ -1759,10 +1818,10 @@ impl Card {
             ui.fill(L::Ink, rect(self.x + 18.0, y - 0.5, self.w - 36.0, 1.0), 0.0, c);
         }
         self.rows += 1;
-        let base = y + if about.is_empty() { 31.0 } else { 26.0 };
+        let base = y + pad + if about.is_empty() { 31.0 + more * 7.0 } else { 26.0 + more * 5.0 };
         ui.text(L::Ink, name, self.x + 18.0, base, 14.5, 560.0, 1.0);
         for (i, line) in lines.iter().enumerate() {
-            ui.text(L::Ink, line, self.x + 18.0, y + 46.0 + i as f32 * 18.0, 12.8, 450.0, 0.72);
+            ui.text(L::Ink, line, self.x + 18.0, y + pad + 46.0 + more * 18.0 + i as f32 * step, 12.8, 450.0, 0.72);
         }
         self.y += h;
         find::mark(name, rect(self.x + 18.0, y, self.w - 36.0, h));
@@ -1783,15 +1842,16 @@ impl Card {
             }
             self.rows += 1;
             let texts: Vec<Vec<String>> = row.iter().map(|x| ui.wrap(x.1, w - 84.0, 12.5, 450.0)).collect();
-            let h = 38.0 + 17.0 * texts.iter().map(Vec::len).max().unwrap_or(1) as f32;
+            let (pad, more, step) = ((ui.skin.rows - 1.0) * 24.0, ui.skin.text - 1.0, 17.0 * ui.skin.text);
+            let h = pad * 2.0 + 38.0 + more * 20.0 + step * texts.iter().map(Vec::len).max().unwrap_or(1) as f32;
             for (i, ((name, _, on), lines)) in row.iter_mut().zip(texts).enumerate() {
                 let x = self.x + 18.0 + i as f32 * w;
-                ui.text(L::Ink, name, x, self.y + 25.0, 14.2, 560.0, 1.0);
+                ui.text(L::Ink, name, x, self.y + pad + 25.0 + more * 5.0, 14.2, 560.0, 1.0);
                 for (j, line) in lines.iter().enumerate() {
-                    ui.text(L::Ink, line, x, self.y + 43.0 + j as f32 * 17.0, 12.5, 450.0, 0.70);
+                    ui.text(L::Ink, line, x, self.y + pad + 43.0 + more * 18.0 + j as f32 * step, 12.5, 450.0, 0.70);
                 }
                 let edge = if i + 1 == many { 46.0 } else { 70.0 };
-                find::mark(name, rect(x, self.y, w - 14.0, h));
+                find::mark(name, rect(x, self.y, if i + 1 == many { w } else { w - 18.0 }, h));
                 ui.toggle(id(("toggle", *name)), x + w - edge, self.y + h / 2.0, on);
             }
             self.y += h;
@@ -1809,7 +1869,8 @@ impl Card {
     ) {
         let w = ui.choice_width(names);
         let r = self.row(ui, name, about, w);
-        let mut i = values.iter().position(|v| v == now).unwrap_or(0);
+        // A value between the choices, from a file for one: none of them is lit.
+        let mut i = values.iter().position(|v| v == now).unwrap_or(usize::MAX);
         if ui.choice(
             id(("choice", values.len(), self.rows, self.top as i32 > 0, name)),
             r.right() - w,
@@ -1822,7 +1883,7 @@ impl Card {
     }
     fn end(self, ui: &mut Ui, c: &mut Col) {
         ui.pane(rect(self.x, self.top, self.w, self.y - self.top + 6.0), 24.0);
-        c.y = self.y - self.shift + 6.0 + GAP;
+        c.y = self.y - self.shift + 6.0 + space();
     }
 }
 
@@ -1878,7 +1939,7 @@ fn section(
 
 /// The largest size up to `size` at which the text fits.
 fn fit(ui: &mut Ui, s: &str, width: f32, size: f32) -> f32 {
-    size * (width / ui.width(s, size, 450.0)).clamp(0.8, 1.0)
+    size * (width / ui.width(s, size, 450.0)).clamp(0.66, 1.0)
 }
 
 /// The way to the author's channel: a paper plane that takes off a little under the mouse.
@@ -1896,19 +1957,10 @@ fn side_button(ui: &mut Ui, key: u64, r: Rect, icon: char, label: &str) -> bool 
     let (held, click) = ui.press(key, r);
     let o = ui.spring(key, if ui.hover(r) { 1.0 } else { 0.0 }, SOFT);
     let p = ui.spring(key ^ 2, if held { 1.0 } else { 0.0 }, QUICK);
-    let b = r.grow(o - 2.0 * p);
-    // Over a lifted sheet the pane layer would show the page under the sheet through the button,
-    // and in economy mode an opaque pane on a pane cannot be seen.
-    let layer = if ui.lifted || ui.eco { L::Lens } else { L::Pane };
-    // A matte capsule of glass, denser than a drop: it has to read as something to press. A soft
-    // fill under it keeps it visible on a flat or dark background too.
-    let under = ui.ink(0.06 + 0.04 * o.clamp(0.0, 1.0));
-    ui.fill(layer, b, b.h / 2.0, under);
-    let v = 1.0 - ui.light * 0.04;
-    let tint = [v, v, v, 0.17 + 0.45 * ui.light + 0.04 * o.clamp(0.0, 1.0)];
-    ui.glass(layer, b, b.h / 2.0, 12.0, 0.9, tint, 1.25, 11.0);
-    let edge = ui.ink(0.16 + 0.10 * o.clamp(0.0, 1.0));
-    ui.line(L::Top, b, b.h / 2.0, 1.0, edge);
+    let (gx, gy) = (1.5 * o + 2.5 * p, 1.5 * o - 2.0 * p);
+    let b = rect(r.x - gx, r.y - gy, r.w + gx * 2.0, r.h + gy * 2.0);
+    // The same glass as every other button: one look, and one set of settings changes them all.
+    ui.drop_held(L::Lens, b, 1.0, p);
     let c = ui.ink(0.75 + 0.25 * o.clamp(0.0, 1.0));
     ui.icon(L::Top, icon, r.x + 24.0 + 3.0 * o, r.y + r.h / 2.0 - 1.5 * o, 16.0, c);
     let y = r.y + r.h / 2.0 + 4.8;
@@ -1920,6 +1972,11 @@ fn window_buttons(ui: &mut Ui) -> Act {
     let mut act = Act::None;
     let size = if crate::window::is_large() { '\u{E923}' } else { '\u{E922}' };
     let buttons = [('\u{E8BB}', Act::Close), (size, Act::Resize), ('\u{E921}', Act::Minimize)];
+    if ui.halo > 0.0 {
+        // On a bright picture the signs need something to stand on, as the titles do.
+        let shade = ui.paper(ui.halo);
+        ui.glow(L::Pane, rect(ui.w - 134.0, 8.0, 126.0, 28.0), 14.0, 13.0, shade);
+    }
     for (i, (icon, a)) in buttons.into_iter().enumerate() {
         let r = rect(ui.w - 46.0 - i as f32 * 44.0, 6.0, 38.0, 32.0);
         let key = id(("window", i));

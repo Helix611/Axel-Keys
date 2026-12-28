@@ -9,6 +9,7 @@ pub struct Quad {
     /// left, top, right, bottom
     pub clip: [f32; 4],
     pub color: [f32; 4],
+    /// Glass: the sizes of the two drops that flow into one, zeros for one plain pane.
     pub color2: [f32; 4],
     /// radius, border, softness, kind (0 shape, 1 letter, 2 glass, 3 picture)
     pub a: [f32; 4],
@@ -27,6 +28,8 @@ pub struct Gfx {
     pub atlas: Vec<u8>,
     pub dirty: bool,
     pub animating: bool,
+    /// How finely `paint.rs` draws glass just now.
+    pub level: u8,
     glyphs: FxHashMap<GlyphKey, Option<Slot>>,
     pen: (u32,u32,u32),
 }
@@ -41,9 +44,10 @@ struct Slot {
 
 impl Gfx {
     pub fn new() -> Self {
-        Self { atlas:vec![0;(ATLAS*ATLAS) as usize], dirty:true, animating:false, glyphs:FxHashMap::default(),pen:(1,1,0) }
+        Self { atlas:vec![0;(ATLAS*ATLAS) as usize], dirty:true, animating:false, level:2, glyphs:FxHashMap::default(),pen:(1,1,0) }
     }
     pub fn set_eco(&mut self, _:bool) {}
+    pub fn level(&self) -> u8 { self.level }
     pub fn draw(&self, _: &Frame, _:f64, _:f32, _:[f32;2], _:f32, _:bool) -> bool { true }
     pub fn text(
         &mut self,

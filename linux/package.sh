@@ -13,7 +13,7 @@ mkdir -p "$app/AxelKeys" "$root/deb/DEBIAN" "$root/deb/usr/share/applications" "
     "$root/deb/usr/share/doc/axel-keys" dist
 install -m 755 axel-linux axel-ui "$app/"
 for f in *.py; do case "$f" in test_*|benchmark.py|quality.py|selftest.py) ;; *) install -m 644 "$f" "$app/";; esac; done
-install -m 644 axel.png glass.wgsl symbols.ttf defaults.json \
+install -m 644 axel.png symbols.ttf defaults.json \
     fonts-font-awesome.txt fonts-liberation.txt "$app/"
 printf '%s\n' "$version" > "$app/VERSION"
 install -m 644 ../model/compact.bin "$app/compact.bin"

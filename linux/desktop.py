@@ -20,12 +20,7 @@ import updates
 from app_rules import LAUNCHER
 
 def renderer():
-    if os.environ.get('AXEL_RENDERER')!='cairo':
-        try:
-            from render import Renderer
-            return Renderer()
-        except Exception as error:
-            print('Axel Keys: Vulkan unavailable, using Cairo:',type(error).__name__,file=sys.stderr)
+    # Only where the window cannot share its picture: plain shapes, no glass.
     from soft_render import Renderer
     return Renderer()
 
@@ -98,16 +93,16 @@ class AxelWindow(Gtk.Window):
         self.active=0;self.training=False;self.delta=0
         self.frame_key=None;self.waiting_atlas=None;self.timer=0;self.next_tick=0
         self.clock_id=0;self.last_clock=0
-        self.paint_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='AxelVulkan')
+        self.paint_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='AxelCairo')
         self.painting=False;self.pending_frame=None
         fg=self.get_style_context().get_color(Gtk.StateFlags.NORMAL)
         os.environ['AXEL_UI_THEME']='light' if fg.red+fg.green+fg.blue<1.5 else 'dark'
-        self.screen=Screen(path);self.renderer=renderer();self.slow_frames=0;self.lightened=False
+        self.screen=Screen(path);self.renderer=None if self.screen.picture else renderer();self.lightened=False;self.photo=False;self.fresh=False
         self.picture_path=path.with_name('background.bgra')
         if self.picture_path.is_file() and 8<self.picture_path.stat().st_size<=8+2048*2048*4:
             blob=self.picture_path.read_bytes();w,h=struct.unpack_from('<II',blob)
             if 0<min(w,h) and max(w,h)<=2048 and len(blob)==8+w*h*4:
-                self.renderer.set_photo(w,h,blob[8:])
+                self.set_photo(w,h,blob[8:])
         self.audio=Sounds(silent);self.channel=None
         self.layerfile=path.with_name('suggestions.layer');self.learning=False
         try:self.layer=learning.read(self.layerfile);self.layer_error=False
@@ -350,7 +345,7 @@ class AxelWindow(Gtk.Window):
             mb=pages*os.sysconf('SC_PAGE_SIZE')//1048576
         except (OSError,ValueError,IndexError):mb=0
         try:
-            self.screen.notify(-1005,self.renderer.photo is not None,new_photo,bool(self.session and not self.busy and not self.lost),mb)
+            self.screen.notify(-1005,self.photo,new_photo,bool(self.session and not self.busy and not self.lost),mb)
             self.screen.notify(-1004,self.is_maximized(),self.lightened,self.is_active())
         except OSError:self.fail('Ошибка связи с интерфейсом.')
 
@@ -399,6 +394,36 @@ class AxelWindow(Gtk.Window):
             except (OSError,ValueError):self.status.set_text('Не удалось открыть WAV. Сохранён прежний звук.')
         self.area.grab_focus()
 
+    def set_photo(self,w,h,data):
+        if self.renderer:self.paint_pool.submit(self.renderer.set_photo,w,h,data).result()
+        else:self.screen.photo(w,h,data or b'')
+        self.photo=data is not None
+
+    def look_dialog(self,name=None,data=None):
+        """Save a look of the interface to a file, or read one."""
+        saving=data is not None
+        dlg=Gtk.FileChooserDialog(title='Сохранить вид' if saving else 'Загрузить вид',transient_for=self,
+            action=Gtk.FileChooserAction.SAVE if saving else Gtk.FileChooserAction.OPEN)
+        dlg.set_local_only(True);dlg.add_buttons('Отмена',0,'Сохранить' if saving else 'Выбрать',1)
+        filt=Gtk.FileFilter();filt.set_name('Вид Axel Keys');filt.add_pattern('*.axellook');dlg.add_filter(filt)
+        if saving:
+            dlg.set_do_overwrite_confirmation(True)
+            dlg.set_current_name(''.join('_' if c in '/\\' else c for c in name).lstrip('.')+'.axellook')
+        answer=dlg.run();path=dlg.get_filename();dlg.destroy()
+        if answer!=1 or not path:return self.screen.notify(-1009,button=0)
+        path=Path(path)
+        if saving:
+            try:
+                with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:f.write(data)
+                os.replace(f.name,path);state=2
+            except OSError:state=4
+            return self.screen.notify(-1009,button=state)
+        try:
+            with path.open('rb') as f:data=f.read(65537)
+        except OSError:data=b''
+        # Too long, empty or foreign: the window says so and changes nothing.
+        self.screen.look_file(data if len(data)<=65536 else b'')
+
     def load_photo(self,path):
         if not path.is_file() or path.stat().st_size>24*1024**2:raise ValueError('file')
         fmt,w,h=GdkPixbuf.Pixbuf.get_file_info(str(path))
@@ -411,7 +436,7 @@ class AxelWindow(Gtk.Window):
         data=bytes(surface.get_data())
         with tempfile.NamedTemporaryFile(dir=self.picture_path.parent,delete=False) as f:
             f.write(struct.pack('<II',w,h));f.write(data)
-        self.paint_pool.submit(self.renderer.set_photo,w,h,data).result();os.replace(f.name,self.picture_path)
+        self.set_photo(w,h,data);os.replace(f.name,self.picture_path)
         self.host_status(True);self.frame_key=None
 
     def action(self,code):
@@ -430,7 +455,7 @@ class AxelWindow(Gtk.Window):
                 if answer==1 and path:self.load_photo(Path(path))
             elif code==4:
                 if self.picture_path.exists():Gio.File.new_for_path(str(self.picture_path)).trash(None)
-                self.paint_pool.submit(self.renderer.set_photo,0,0,None).result();self.host_status();self.frame_key=None
+                self.set_photo(0,0,None);self.host_status();self.frame_key=None
             elif code==5:self.audio.correct(preview=True)
             elif code==6:Gtk.show_uri_on_window(self,'https://t.me/AxelTech9',Gdk.CURRENT_TIME)
             elif code==7 and not self.layer_error and not self.learning:
@@ -440,7 +465,10 @@ class AxelWindow(Gtk.Window):
                 if answer==Gtk.ResponseType.OK and self.layer:self.use_layer(None)
             elif code==8:self.iconify()
             elif code==9:self.close()
-            elif 10<=code<=13:
+            elif code==20:
+                name,data=self.screen.file;self.screen.file=None;self.look_dialog(name,data)
+            elif code==21:self.look_dialog()
+            elif 10<=code<=15:
                 dlg=Gtk.ColorChooserDialog(title='Выберите цвет',transient_for=self);dlg.set_use_alpha(False)
                 answer=dlg.run();color=dlg.get_rgba();dlg.destroy()
                 if answer==Gtk.ResponseType.OK:
@@ -456,6 +484,7 @@ class AxelWindow(Gtk.Window):
             self.flush()
             frame=self.screen.frame(int(x),int(y),int(held),int(scroll),int(key))
             if self.screen.action:GLib.idle_add(self.action,self.screen.action)
+            if self.screen.file:GLib.idle_add(self.action,20)
             if self.screen.card:
                 surface=cairo.ImageSurface.create_for_data(bytearray(self.screen.card),cairo.FORMAT_ARGB32,1200,630,4800)
                 image=Gdk.pixbuf_get_from_surface(surface,0,0,1200,630)
@@ -467,11 +496,19 @@ class AxelWindow(Gtk.Window):
             self.home=self.screen.practice
             # Replacements can generate many WM_CHAR frames in the same GTK event.
             # Keep the most recent full atlas even if the intermediate frame is skipped.
+            if self.renderer is None:
+                self.fresh|=self.screen.painted==2
+                # A newer picture is still being painted: come back for it soon.
+                if self.screen.painted==3:self.active=max(self.active,time.monotonic()+.1);self.schedule(30)
+                if present and self.fresh:
+                    # A copy: the window may draw the next picture while GTK shows this one.
+                    self.fresh=False
+                    self.surface=cairo.ImageSurface.create_for_data(bytearray(self.screen.picture),cairo.FORMAT_RGB24,1080,740)
+                    self.area.queue_draw()
+                return
             if atlas:self.waiting_atlas=atlas
             if not present:return
             raw=self.screen.state[0]
-            if not raw[15] or raw[14] or eco or raw[22]!=0:self.lightened=False;self.slow_frames=0
-            if self.lightened:raw=raw[:14]+b'\x01'+raw[15:]
             signature=(data,light,px,py,eco,raw[14:84])
             still=eco or raw[14] or raw[22]!=0 or self.background_idle()
             if still and self.waiting_atlas is None and signature==self.frame_key:return
@@ -486,20 +523,15 @@ class AxelWindow(Gtk.Window):
     def submit_frame(self):
         data,t,light,px,py,eco,raw=self.pending_frame
         self.pending_frame=None;self.painting=True
-        start=time.monotonic()
         task=self.paint_pool.submit(self.renderer.draw,data,self.waiting_atlas,t,light,px,py,eco,raw)
         self.waiting_atlas=None
-        auto=not eco and raw[15] and not raw[14] and raw[22]==0
-        task.add_done_callback(lambda job:GLib.idle_add(self.painted,job,auto,time.monotonic()-start,priority=GLib.PRIORITY_HIGH_IDLE))
+        task.add_done_callback(lambda job:GLib.idle_add(self.painted,job,priority=GLib.PRIORITY_HIGH_IDLE))
 
-    def painted(self,job,auto,duration):
+    def painted(self,job):
         self.painting=False
         if self.dead:return False
         try:
             self.surface=job.result()
-            if auto:
-                self.slow_frames=max(0,self.slow_frames+(1 if duration>.048 else -1))
-                if self.slow_frames>=6:self.lightened=True
             self.area.queue_draw()
             if self.pending_frame is not None:self.submit_frame()
         except Exception as exc:self.fail('Ошибка отрисовки: '+type(exc).__name__)
@@ -537,7 +569,7 @@ class AxelWindow(Gtk.Window):
         if self.get_mapped() and not self.get_window().get_state() & Gdk.WindowState.ICONIFIED:
             now=clock.get_frame_time()
             # Avoid submitting at 144+ Hz on high-refresh monitors.
-            if now-self.last_clock<(31000 if self.renderer.software else 12500):return True
+            if now-self.last_clock<(31000 if self.renderer else 15000):return True
             self.last_clock=now
             if not self.painting:self.refresh(self.x,self.y,self.held,0,0)
             if self.animating():return True
@@ -599,7 +631,7 @@ class AxelWindow(Gtk.Window):
             elif x>=942:self.iconify()
             else:self.begin_move_drag(1,int(event.x_root),int(event.y_root),event.time)
             return True
-        if 24<=x<=226 and 140<=y<=360:self.training=183<=y<227
+        if 24<=x<=226 and 140<=y<=492:self.training=183<=y<227
         self.demo=False;self.text='';self.label()
         self.screen.paste=None
         if self.training and self.screen.state[0][185]==8 and 281<=x<=495 and 252<=y<=288:

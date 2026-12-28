@@ -2,6 +2,7 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod apps;
+mod areas;
 mod assets;
 mod backdrop;
 mod card;
@@ -13,6 +14,7 @@ mod keysound;
 mod model;
 mod notice;
 mod overlay;
+mod paint;
 mod ownsound;
 mod pages;
 mod rain;
@@ -20,6 +22,7 @@ mod rating;
 mod probe;
 mod setup;
 mod shared;
+mod skin;
 mod sound;
 mod store;
 mod text;
@@ -28,6 +31,8 @@ mod tracker;
 mod typing;
 mod ui;
 mod update;
+mod viewfile;
+mod views;
 mod window;
 mod worker;
 

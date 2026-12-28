@@ -37,7 +37,10 @@ const BACK: Pair = ("Фон", "Background");
 const PICTURE: Pair = ("Картинка", "Picture");
 
 const fn look(name: Pair, label: Pair, words: &'static str) -> Entry {
-    entry(Page::Settings, "look", name, label, EFFECT, words)
+    entry(Page::Design, "look", name, label, EFFECT, words)
+}
+const fn pane(name: Pair, words: &'static str) -> Entry {
+    entry(Page::Design, "glass", name, name, ("Настройка стекла", "Setting up the glass"), words)
 }
 const fn drill(name: Pair, label: Pair, words: &'static str) -> Entry {
     entry(Page::Train, "", name, label, MODE, words)
@@ -48,31 +51,64 @@ const fn gear(name: Pair, label: Pair, words: &'static str) -> Entry {
     e
 }
 
-use Page::{Settings as Set, Sounds as Snd, Text as Txt};
+use Page::{Design as Dsn, Keys, Programs as Prg, Settings as Set, Sounds as Snd, Text as Txt};
 
 pub const ALL: &[Entry] = &[
     // ----- settings -----
-    row(Set, "", ("Автоисправление", "Autocorrect"), "выключить программу, включить программу, отключить автозамену, не исправляй вообще, ничего не исправлять, пауза, мешает, не работает, не исправляет, т9, turn off, disable, pause, switch off, stop correcting, t9"),
-    row(Set, "", ("Сочетание клавиш", "Key combination"), "горячая клавиша, горячие клавиши, хоткей, быстро выключить кнопкой, ctrl alt j, hotkey, keyboard shortcut"),
-    row(Set, "", ("Тема", "Theme"), "темная тема, светлая тема, ночной режим, черный фон, белый фон, черное окно, оформление, dark mode, light mode, black background, appearance"),
+    row(Txt, "", ("Автоисправление", "Autocorrect"), "выключить программу, включить программу, отключить автозамену, не исправляй вообще, ничего не исправлять, пауза, мешает, не работает, не исправляет, т9, turn off, disable, pause, switch off, stop correcting, t9"),
+    row(Keys, "", ("Сочетание клавиш", "Key combination"), "горячая клавиша, горячие клавиши, хоткей, быстро выключить кнопкой, ctrl alt j, hotkey, keyboard shortcut"),
+    row(Dsn, "", ("Тема", "Theme"), "темная тема, светлая тема, ночной режим, черный фон, белый фон, черное окно, оформление, dark mode, light mode, black background, appearance"),
     row(Set, "", ("Язык", "Language"), "язык программы, язык интерфейса, русский, английский, перевод, language, russian, english, interface"),
     row(Set, "", ("Запускать вместе с Windows", "Start with Windows"), "автозапуск, автозагрузка, при включении компьютера, запускается сам, трей, autostart, startup, run at boot"),
-    row(Set, "", ("Эконом-режим", "Economy mode"), "стекло, убрать стекло, отключить стекло, liquid glass, ликвид гласс, прозрачность, glass, тормозит, лагает, медленно работает, много памяти, грузит процессор, садит батарею, глючит, зависает, слабый компьютер, ноутбук, убрать анимации, экономия, lag, slow, battery, performance, cpu"),
+    row(Set, "", ("Эконом-режим", "Economy mode"), "тормозит, лагает, медленно работает, много памяти, грузит процессор, садит батарею, глючит, зависает, слабый компьютер, ноутбук, убрать анимации, экономия, lag, slow, battery, performance, cpu"),
+    // The look of the window.
+    row(Dsn, "", ("Стекло", "Glass"), "выключить стекло, убрать стекло, отключить стекло, прозрачность, эффект стекла, liquid glass, ликвид гласс, жидкое стекло, turn off glass, transparency"),
+    entry(Dsn, "", ("Готовый вид стекла", "Ready glass"), ("Готовый вид стекла", "Ready glass"), ("Стекло", "Glass"), "как раньше, старое стекло, мягкое, жидкое, пресет, готовые виды, стиль окна, old glass, preset, style"),
+    row(Dsn, "", ("Вернуть весь интерфейс", "The whole interface as it was"), "сбросить интерфейс, сбросить оформление, вернуть вид, все испортил, стандартный вид, reset interface, default look"),
+    entry(Dsn, "glass", ("Настройка стекла", "Setting up the glass"), ("Настройка стекла", "Setting up the glass"), NONE, "свойства стекла, параметры стекла, glass settings"),
+    pane(("Преломление", "Bending"), "изгиб фона, искажение, линза, refraction, distortion"),
+    pane(("Ширина кромки", "Width of the edge"), "толщина края, кромка стекла, edge width, bevel"),
+    pane(("Форма кромки", "Shape of the edge"), "выпуклость, профиль края, edge shape, curve"),
+    pane(("Матовость", "Frost"), "размытие стекла, матовое стекло, прозрачное стекло, frosted, blur of glass"),
+    pane(("Плотность", "Density"), "прозрачность панелей, непрозрачнее, темнее панели, opacity, transparency of panes"),
+    pane(("Цвет стекла", "Colour of the glass"), "цветное стекло, оттенок панелей, glass color, tint"),
+    pane(("Яркость бликов", "Highlights"), "блики, блестит, отражение, shine, reflections"),
+    pane(("Откуда свет", "Where the light is"), "направление света, источник света, light direction"),
+    pane(("Радуга на краю", "Rainbow at the rim"), "цветная кромка, разноцветный край, радуга стекла, chromatic, rainbow edge"),
+    pane(("Тень", "Shadow"), "тени под панелями, shadows"),
+    pane(("Обводка", "Outline"), "линия по краю, рамка, контур, border"),
+    entry(Dsn, "power", ("Качество стекла", "Quality of the glass"), ("Качество стекла", "Quality of the glass"), ("Графика", "Graphics"), "лагает стекло, облегчить стекло, полное, простое, glass quality"),
+    row(Dsn, "near", ("Подсвечивать кромки", "Light up the rims"), "подсветка мыши, свет за мышкой, подсветка курсора, выключить подсветку, убрать свет, mouse light, pointer glow"),
+    entry(Dsn, "near", ("Цвет подсветки у мыши", "Colour of the pointer light"), ("Цвет подсветки", "Colour of the light"), ("Подсвечивать кромки", "Light up the rims"), "цвет за мышкой, цвет при наведении, цвет курсора, mouse colour, hover color"),
+    entry(Dsn, "near", ("Яркость подсветки у мыши", "Brightness of the pointer light"), ("Яркость подсветки", "Brightness of the light"), ("Подсвечивать кромки", "Light up the rims"), "ярче свет за мышкой, mouse light brightness"),
+    entry(Dsn, "near", ("Размер подсветки у мыши", "Reach of the pointer light"), ("Размер подсветки", "Reach of the light"), ("Подсвечивать кромки", "Light up the rims"), "дальше свет от мыши, light size, reach"),
+    row(Dsn, "shape", ("Скругление углов", "Rounding of the corners"), "круглые углы, квадратные углы, острые углы, corner radius, rounded"),
+    row(Dsn, "shape", ("Отступы между карточками", "Space between the cards"), "расстояние, плотнее, компактно, spacing, gaps, compact"),
+    row(Dsn, "shape", ("Высота строк", "Height of the rows"), "плотность строк, компактный список, row height, density of rows"),
+    row(Dsn, "shape", ("Размер текста", "Size of the text"), "мелкий шрифт, крупный шрифт, увеличить буквы, размер шрифта, font size, larger text"),
+    row(Dsn, "shape", ("Размер интерфейса", "Size of the interface"), "масштаб, увеличить окно, все мелкое, крупнее, zoom, scale, interface size"),
+    row(Dsn, "back", ("Яркость фона", "Brightness of the background"), "темнее фон, светлее фон, background brightness"),
+    entry(Dsn, "back", ("Мягкость шёлка", "Softness of the silk"), ("Мягкость шёлка", "Softness of the silk"), BACK, "размыть шелк, размытие фона, blur background"),
+    entry(Dsn, "back", ("Скорость фона", "Speed of the background"), ("Скорость фона", "Speed of the background"), BACK, "остановить фон, фон движется, медленнее фон, background speed, stop background"),
+    row(Dsn, "motion", ("Анимации окна", "Animations of the window"), "выключить анимации, убрать движение, отключить анимацию интерфейса, reduce motion, animations off"),
+    entry(Dsn, "motion", ("Скорость анимаций", "Speed of the animations"), ("Скорость анимаций", "Speed of the animations"), ("Анимации окна", "Animations of the window"), "быстрее окно, медленнее анимации, animation speed of the window"),
+    entry(Dsn, "motion", ("Упругость", "Springiness"), ("Упругость", "Springiness"), ("Анимации окна", "Animations of the window"), "пружинит, отскок, желе, bounce, spring"),
+    entry(Dsn, "views", ("Свои виды", "Your own looks"), ("Сохранить нынешний вид", "Keep the present look"), NONE, "сохранить оформление, своя тема, поделиться видом, загрузить вид, экспорт темы, импорт темы, own theme, save theme, export, import"),
     // Colours and background.
-    row(Set, "colors", ("Вернуть обычные цвета", "Back to the usual colours"), "сбросить цвета, сбросить фон, по умолчанию, стандартный фон, серый шелк, вернуть как было, reset colors, default background"),
-    row(Set, "colors", ("Цвет выделения", "Highlight colour"), "акцент, цвет кнопок, цвет переключателей, accent color, highlight color"),
-    row(Set, "colors", ("Цвет текста", "Text colour"), "цвет букв в окне, цвет шрифта, text color, font color"),
-    row(Set, "colors", BACK, "фон окна, черный фон, однотонный, градиент, шелк, движущийся фон, обои, background, wallpaper"),
-    entry(Set, "colors", ("Цвета фона", "Background colours"), ("Цвета фона", "Background colours"), BACK, "черный фон, черный и белый, розовый фон, цвет фона, готовые сочетания, background color"),
-    entry(Set, "colors", ("Цвет шёлка", "Silk colour"), ("Цвет шёлка", "Silk colour"), BACK, "цвет волн, цвет движущегося фона, оттенок, silk color"),
-    entry(Set, "colors", ("Основной цвет фона", "Base colour of the background"), ("Основной цвет", "Base colour"), BACK, "основа, черный фон, цвет подложки, base color"),
-    row(Set, "colors", PICTURE, "своя картинка на фон, поставить фото, обои, picture, image, photo, wallpaper"),
-    entry(Set, "colors", ("Затемнение картинки", "Dimming of the picture"), ("Затемнение", "Dimming"), PICTURE, "темнее фон, картинка слишком яркая, dim, darken"),
-    entry(Set, "colors", ("Размытие картинки", "Blur of the picture"), ("Размытие", "Blur"), PICTURE, "размыть фон, blur"),
-    row(Set, "colors", ("Графика", "Graphics"), "стекло, liquid glass, тормозит окно, лагает, слабая видеокарта, качество графики, graphics, gpu, video card, lag"),
-    entry(Set, "colors", ("Облегчать графику самой", "Lighten graphics by itself"), ("Сама облегчать графику", "Lighten graphics by itself"), ("Графика", "Graphics"), "слабый компьютер, тормозит окно, лагает, без видеокарты, стекло, liquid glass, weak computer, lag, light graphics"),
+    entry(Dsn, "back", ("Вернуть обычные цвета", "Back to the usual colours"), ("Вернуть как было", "Back to the usual"), NONE, "сбросить цвета, сбросить фон, по умолчанию, стандартный фон, серый шелк, вернуть как было, reset colors, default background"),
+    row(Dsn, "colors", ("Цвет выделения", "Highlight colour"), "акцент, цвет кнопок, цвет переключателей, accent color, highlight color"),
+    row(Dsn, "colors", ("Цвет текста", "Text colour"), "цвет букв в окне, цвет шрифта, text color, font color"),
+    row(Dsn, "back", BACK, "фон окна, черный фон, однотонный, градиент, шелк, движущийся фон, обои, background, wallpaper"),
+    entry(Dsn, "back", ("Цвета фона", "Background colours"), ("Цвета фона", "Background colours"), BACK, "черный фон, черный и белый, розовый фон, цвет фона, готовые сочетания, background color"),
+    entry(Dsn, "back", ("Цвет шёлка", "Silk colour"), ("Цвет шёлка", "Silk colour"), BACK, "цвет волн, цвет движущегося фона, оттенок, silk color"),
+    entry(Dsn, "back", ("Основной цвет фона", "Base colour of the background"), ("Основной цвет", "Base colour"), BACK, "основа, черный фон, цвет подложки, base color"),
+    row(Dsn, "back", PICTURE, "своя картинка на фон, поставить фото, обои, picture, image, photo, wallpaper"),
+    entry(Dsn, "back", ("Затемнение картинки", "Dimming of the picture"), ("Затемнение", "Dimming"), PICTURE, "темнее фон, картинка слишком яркая, dim, darken"),
+    entry(Dsn, "back", ("Размытие картинки", "Blur of the picture"), ("Размытие", "Blur"), PICTURE, "размыть фон, blur"),
+    row(Dsn, "power", ("Графика", "Graphics"), "стекло, liquid glass, тормозит окно, лагает, слабая видеокарта, качество графики, graphics, gpu, video card, lag"),
+    entry(Dsn, "power", ("Облегчать графику самой", "Lighten graphics by itself"), ("Сама облегчать графику", "Lighten graphics by itself"), ("Графика", "Graphics"), "слабый компьютер, тормозит окно, лагает, без видеокарты, стекло, liquid glass, weak computer, lag, light graphics"),
     // The correction effect.
-    entry(Set, "look", ("Анимация исправления", "Correction effect"), EFFECT, NONE, "эффект, убрать анимацию, выключить анимацию, сияние, росчерк, акварель, эхо, мигает, мигание, отвлекает, animation, effect, flash, aurora"),
+    entry(Dsn, "look", ("Анимация исправления", "Correction effect"), EFFECT, NONE, "эффект, убрать анимацию, выключить анимацию, сияние, росчерк, акварель, эхо, мигает, мигание, отвлекает, animation, effect, flash, aurora"),
     look(("Цвет анимации", "Colour of the effect"), ("Цвет", "Colour"), "цвет эффекта, цвет сияния, цвет подсветки слова, effect color"),
     look(("Свой цвет анимации", "Own colour of the effect"), ("Свой цвет", "Own colour"), "любой цвет эффекта, custom effect color"),
     look(("Насыщенность анимации", "Saturation of the effect"), ("Насыщенность", "Saturation"), "бледный эффект, сочный, saturation"),
@@ -83,15 +119,15 @@ pub const ALL: &[Entry] = &[
     look(("Свечение букв", "Glow of the letters"), ("Свечение букв", "Glow of the letters"), "буквы светятся, glow"),
     look(("Длительность следа анимации", "How long the effect stays"), ("Длительность следа", "Trail"), "как долго горит, остается, сохнет, расходится, дольше эффект, duration"),
     look(("Густота анимации", "Density of the effect"), ("Густота следа", "Density"), "частота перелива, толщина пера, густота краски, сколько линий, thickness"),
-    look(("Вернуть обычный вид анимации", "Usual look of the effect"), ("Вернуть обычный вид", "Back to the usual look"), "сбросить эффект, как было, по умолчанию, reset effect, default"),
+    look(("Вернуть обычный вид анимации", "Usual look of the effect"), ("Вернуть как было", "Back to the usual"), "сбросить эффект, как было, по умолчанию, reset effect, default"),
     // Programs.
-    entry(Set, "apps", ("Игры", "Games"), ("Игры", "Games"), ("Программы", "Programs"), "в игре, чат игры, майнкрафт, minecraft, дота, кс, cs2, звук в игре, выключить в играх, не работает в игре, games, chat, sound in games"),
-    entry(Set, "apps", ("Подсказки и эффекты поверх игр", "Suggestions and effects over games"), ("Подсказки и эффекты поверх игр", "Suggestions and effects over games"), ("Программы", "Programs"), "анимация в игре, фпс, fps, просадка фпс, оверлей, поверх игры, overlay"),
-    row(Set, "", ("КАПС по сочетанию", "Capitals by combination"), "капс, капслок, заглавными, большими буквами, в верхний регистр, регистр, caps, capitals, uppercase"),
-    row(Set, "", ("Раскладка одной клавишей", "Layout by one key"), "переключать язык, сменить раскладку, ctrl, контрол, переключение клавишей, switch layout, language key"),
+    entry(Prg, "", ("Игры", "Games"), ("Игры", "Games"), NONE, "в игре, чат игры, майнкрафт, minecraft, дота, кс, cs2, звук в игре, выключить в играх, не работает в игре, games, chat, sound in games"),
+    entry(Prg, "", ("Подсказки и эффекты поверх игр", "Suggestions and effects over games"), ("Подсказки и эффекты поверх игр", "Suggestions and effects over games"), ("Программы", "Programs"), "анимация в игре, фпс, fps, просадка фпс, оверлей, поверх игры, overlay"),
+    row(Keys, "", ("КАПС по сочетанию", "Capitals by combination"), "капс, капслок, заглавными, большими буквами, в верхний регистр, регистр, caps, capitals, uppercase"),
+    row(Keys, "", ("Раскладка одной клавишей", "Layout by one key"), "переключать язык, сменить раскладку, ctrl, контрол, переключение клавишей, switch layout, language key"),
     row(Page::Home, "", ("Поделиться", "Share"), "карточка, сколько исправлено, статистика, картинка, share, stats, picture"),
-    entry(Set, "apps", ("Программы и игры", "Programs and games"), ("Программы", "Programs"), NONE, "отключить в игре, выключить в играх, не работать в программе, исключения, список программ, только звук в игре, дота, кс, cs2, телеграм, telegram, редактор кода, терминал, приложения, apps, games, exclude, disable in game"),
-    entry(Set, "apps", ("Работать на полном экране", "Work in full screen"), ("Работать на полном экране", "Work in full screen"), ("Программы", "Programs"), "весь экран, фулскрин, не работает в полном экране, fullscreen"),
+    entry(Prg, "", ("Программы и игры", "Programs and games"), ("Игры", "Games"), NONE, "отключить в игре, выключить в играх, не работать в программе, исключения, список программ, только звук в игре, дота, кс, cs2, телеграм, telegram, редактор кода, терминал, приложения, apps, games, exclude, disable in game"),
+    entry(Prg, "", ("Работать на полном экране", "Work in full screen"), ("Работать на полном экране", "Work in full screen"), ("Программы", "Programs"), "весь экран, фулскрин, не работает в полном экране, fullscreen"),
     // About.
     entry(Set, "about", ("Проверить обновления", "Check for updates"), ("Проверить обновления", "Check for updates"), NONE, "обновить программу, новая версия, какая версия, update, upgrade, version"),
     row(Set, "about", ("Настроить под себя", "Set it up for me"), "первые вопросы, мастер настройки, настроить заново, пройти опрос, setup wizard, questions"),
@@ -124,15 +160,15 @@ pub const ALL: &[Entry] = &[
     row(Txt, "words", ("Чёрный список", "Blacklist"), "запретить слово, не предлагать слово, не подсказывать мат, заблокировать, banned words, block word, profanity"),
     row(Txt, "suggest", ("Несколько слов сразу", "Several words at once"), "подсказывать фразы, длинные подсказки, длина, phrases, multiple words"),
     row(Txt, "suggest", ("Задержка", "Delay"), "подсказка появляется слишком быстро, медленно появляется подсказка, delay, timeout"),
-    row(Txt, "suggest", ("Принять подсказку", "Take a suggestion"), "клавиша подсказки, tab, таб, стрелка вправо, правый alt, accept suggestion key"),
-    row(Txt, "undo", ("Своё слово или исправленное", "Your word or the corrected one"), "отменить исправление, вернуть слово, вернуть как было, двойной shift, шифт, горячая клавиша отмены, ctrl z, undo, revert"),
+    row(Keys, "", ("Принять подсказку", "Take a suggestion"), "клавиша подсказки, tab, таб, стрелка вправо, правый alt, accept suggestion key"),
+    row(Keys, "", ("Своё слово или исправленное", "Your word or the corrected one"), "отменить исправление, вернуть слово, вернуть как было, двойной shift, шифт, горячая клавиша отмены, ctrl z, undo, revert"),
     row(Txt, "undo", ("Backspace отменяет исправление", "Backspace undoes a fix"), "бэкспейс, стереть возвращает слово, отмена бекспейсом, backspace undo"),
     row(Txt, "undo", ("Проверять слово при Enter", "Check the word on Enter"), "энтер, отправка сообщения, последнее слово в сообщении, send message"),
     entry(Txt, "undo", ("Спрашивать перед заменой", "Ask before a change"), ("Спрашивать перед заменой", "Ask before a change"), NONE, "не менять само, подтверждать, только по клавише, без автозамены, confirm, ask first"),
     row(Txt, "undo", ("Чувствительность", "Sensitivity"), "сила исправления, смелость, порог, исправляет слишком часто, strength, aggressiveness"),
     // Learning: after the suggestions themselves, which share their name.
-    row(Set, "learn", ("Дообучать подсказки", "Train suggestions"), "обучение, учится на мне, подстраивается под меня, нейросеть, learning, training, adapt"),
-    row(Set, "learn", ("Забыть всё", "Forget everything"), "удалить мои данные, очистить фразы, сбросить обучение, приватность, forget, delete data, clear history, privacy"),
+    row(Txt, "learn", ("Дообучать подсказки", "Train suggestions"), "обучение, учится на мне, подстраивается под меня, нейросеть, learning, training, adapt"),
+    row(Txt, "learn", ("Забыть всё", "Forget everything"), "удалить мои данные, очистить фразы, сбросить обучение, приватность, forget, delete data, clear history, privacy"),
     // ----- sounds -----
     row(Snd, "", ("Звук клавиш", "Key sounds"), "выключить звук, включить звук, без звука, щелчки, клики, стук клавиатуры, шумит, mute, sound off, clicks"),
     row(Snd, "", ("Звук исправления", "Sound of a fix"), "выключить звук, звон, динь, пищит при исправлении, mute, chime, correction sound"),
@@ -172,14 +208,23 @@ impl Entry {
         let page = match self.page {
             Page::Home => tr("Главная", "Home"),
             Page::Train => tr("Тренировка", "Training"),
-            Page::Text => tr("Текст", "Text"),
+            Page::Text => tr("Исправление", "Correction"),
+            Page::Keys => tr("Клавиши", "Keys"),
+            Page::Programs => tr("Программы", "Programs"),
             Page::Sounds => tr("Звуки", "Sounds"),
-            Page::Settings => tr("Настройки", "Settings"),
+            Page::Design => tr("Интерфейс", "Interface"),
+            Page::Settings => tr("Общие", "General"),
         };
         let part = match self.fold {
-            "colors" => tr("Цвета и фон", "Colours and background"),
+            "glass" => tr("Настройка стекла", "Setting up the glass"),
+            "near" => tr("Подсветка у мыши", "Light at the pointer"),
+            "shape" => tr("Форма и размер", "Shape and size"),
+            "colors" => tr("Цвета", "Colours"),
+            "back" => tr("Фон", "Background"),
+            "motion" => tr("Движение", "Movement"),
+            "power" => tr("Качество и нагрузка", "Quality and load"),
+            "views" => tr("Свои виды", "Your own looks"),
             "look" => tr("Анимация исправления", "Correction effect"),
-            "apps" => tr("Программы", "Programs"),
             "learn" => tr("Дообучение подсказок", "Learning"),
             "about" => tr("О программе", "About"),
             "typos" => tr("Что исправлять", "What to correct"),
@@ -509,7 +554,7 @@ impl Search {
         let pressed_in_field = ui.e.pressed && ui.hover(at);
         let enter = ui.field(id("find field"), at, &mut self.query, tr("Поиск настроек", "Search settings"), &mut on);
         if self.query.is_empty() {
-            let c = ui.ink(0.6);
+            let c = ui.ink(0.7);
             ui.icon(L::Ink, '\u{E721}', at.right() - 20.0, at.y + at.h / 2.0, 14.0, c);
         }
         if pressed_in_field && !self.open {
@@ -685,7 +730,7 @@ mod tests {
     /// section is still there. `render_pages` with AXELKEYS_FIND walks to each of them.
     #[test]
     fn every_target_is_on_a_page() {
-        let code = [include_str!("pages.rs"), include_str!("train.rs"), include_str!("words.rs")].concat();
+        let code = [include_str!("pages.rs"), include_str!("train.rs"), include_str!("words.rs"), include_str!("design.rs")].concat();
         for e in ALL {
             for label in [e.row.0, e.row.1, e.or.0, e.or.1].into_iter().filter(|l| !l.is_empty()) {
                 assert!(code.contains(&format!("\"{label}")), "{}: no label {label}", e.name.0);
