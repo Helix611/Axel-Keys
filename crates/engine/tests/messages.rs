@@ -592,3 +592,35 @@ fn names_code_and_fixed_phrases() {
         assert_eq!(out.trim_end(), expected, "{typed}");
     }
 }
+
+#[test]
+#[ignore = "requires the release language model"]
+fn english_second_look() {
+    let mut e = engine();
+    let me = Personal::default();
+    let mut options = Options::default();
+    for (prefix, typed, shown, next, expected) in [
+        ("He is ", "saing", "saying", "money", "He is saving money"),
+        ("He is ", "saing", "saying", "goodbye", "He is saying goodbye"),
+        ("He is ", "saying", "saying", "money", "He is saying money"),
+        ("The ", "teacherd", "teacher", "moved", "The teacher moved"),
+    ] {
+        let before = format!("{prefix}{shown} ");
+        let field = Field { before: &before, from_start: true, troll: false };
+        let last = Some(Before { typed, shown });
+        for enabled in [true, false] {
+            options.second_look = enabled;
+            let mut out = before.clone();
+            if let Some(fix) = e.finish_word(&field, last, next, &me, &options) {
+                for _ in 0..fix.back {
+                    out.pop().unwrap();
+                }
+                out.push_str(&fix.text);
+            } else {
+                out.push_str(next);
+            }
+            let original = format!("{before}{next}");
+            assert_eq!(out, if enabled { expected } else { &original });
+        }
+    }
+}

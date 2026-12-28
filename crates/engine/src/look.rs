@@ -23,7 +23,18 @@ impl Engine {
     pub fn readings(&mut self, f: &Field, last: Before, next: &str, me: &Personal, grammar: bool) -> Vec<Reading> {
         let (typed, shown, next) = (fold(last.typed), fold(last.shown), fold(next));
         let n = typed.chars().count();
-        if !(1..=20).contains(&n) || !typed.chars().all(is_ru) || !shown.chars().all(is_ru) || !next.chars().all(is_ru) {
+        let english = typed.is_ascii();
+        if english {
+            // Only reconsider an automatic replacement of an unknown English word.
+            if !(3..=20).contains(&n)
+                || typed == shown
+                || self.vocab.is_valid(&typed)
+                || !self.vocab.is_valid(&shown)
+                || [&typed, &shown, &next].iter().any(|w| w.is_empty() || !w.bytes().all(|b| b.is_ascii_lowercase()))
+            {
+                return vec![];
+            }
+        } else if !(1..=20).contains(&n) || !typed.chars().all(is_ru) || !shown.chars().all(is_ru) || !next.chars().all(is_ru) {
             return vec![];
         }
         let Some(right) = self.vocab.id(&next) else { return vec![] };
@@ -66,7 +77,7 @@ impl Engine {
         }
         let codes: Vec<u8> = typed.chars().map(code).collect();
         // After `новый` the word is one thing, not many, after `новые` the reverse: see `number_cost`.
-        let one = (grammar && !valid)
+        let one = (grammar && !english && !valid)
             .then(|| number::before_word(&tokens, p.prev.as_deref()).and_then(|w| self.asks_one(w)))
             .flatten();
         let reach: f32 = match (valid, n) {
@@ -215,6 +226,20 @@ impl Engine {
             return None;
         }
         let (i, p) = judge(&rows);
+        // Feature 5 is the gain in next-word log probability divided by four.
+        // Require independent evidence from the right and never restore a raw typo.
+        if last.typed.is_ascii() {
+            let candidate = &rows[i];
+            let shown = &rows[0].word;
+            // A following word often fits both singular and plural equally well.
+            if candidate.features[5] < 0.25
+                || candidate.word == fold(last.typed)
+                || candidate.word.strip_suffix('s') == Some(shown.as_str())
+                || shown.strip_suffix('s') == Some(candidate.word.as_str())
+            {
+                return None;
+            }
+        }
         let need = self.rules.look_need - 0.3 * (o.boldness - 0.25) + if named { 0.2 } else { 0.0 };
         if i == 0 || p < need {
             return None;
