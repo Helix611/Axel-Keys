@@ -30,7 +30,7 @@ def check():
     ui=Screen(path=None,trace=True)
     try:
         data,atlas,*rest=ui.frame()
-        if ui.picture:shown=ui.picture[:]
+        if ui.picture:shown=ui.picture[:1080*740*4]
         else:
             from soft_render import Renderer
             shown=bytes(Renderer().draw(data,atlas,*rest,raw=ui.state[0]).get_data())

@@ -349,9 +349,11 @@ fn body(seen: vec3f, tint: vec3f, amount: f32, lens: f32, read: f32) -> vec3f {
     }
 
     // A picture drawn by the processor.
-    let at = (v.p / v.half_size * 0.5 + 0.5) * v.b.xy;
+    // `b.zw` picks a part of the picture; `color2.x` says it has clear places of its own.
+    let at = (v.p / v.half_size * 0.5 + 0.5) * v.b.xy + v.b.zw;
     let c = textureSampleLevel(image, samp, at, 0.0);
-    return vec4f(c.rgb, v.color.a * clamp(0.5 - d, 0.0, 1.0) * vis);
+    let own = mix(1.0, c.a, v.color2.x);
+    return vec4f(c.rgb, v.color.a * own * clamp(0.5 - d, 0.0, 1.0) * vis);
 }
 
 // Glass, by the way light goes through it: the edge is rounded, a ray bends on its way in and once

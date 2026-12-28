@@ -13,6 +13,22 @@ struct Version {
 /// The newest first.
 const ALL: &[Version] = &[
     Version {
+        number: "1.9.3",
+        added: &[
+            ("На вкладке «Программы» рядом с названием виден значок программы", "The Programs tab shows each program's icon beside its name"),
+            ("Новые значки у новых разделов", "New icons for the newer sections"),
+            ("В Linux всё управление теперь внутри окна: включить ввод, свой звук, размер окна, выход", "On Linux every control is now inside the window: input on and off, own sound, window size, quit"),
+        ],
+        fixed: &[
+            ("Linux: исправляет и в программах GTK4, например в Ubuntu 26.04 и Fedora", "Linux: GTK4 programs are corrected too, for example on Ubuntu 26.04 and Fedora"),
+            ("Linux: не замолкает в Firefox и Qt после снятого выделения, восстанавливает ввод после перезапуска", "Linux: no longer goes quiet in Firefox and Qt after a selection, and reconnects input after a restart"),
+            ("Linux: звуки и клавиши работают в Chrome и Discord, закрытое окно не выключает исправление", "Linux: sounds and keys work in Chrome and Discord, closing the window no longer stops corrections"),
+            ("Linux: чёткое окно при масштабе 150 и 200 %", "Linux: a sharp window at 150 and 200 % scale"),
+            ("Windows без видеокарты: окно больше не остаётся пустым", "Windows without a graphics card: the window no longer stays blank"),
+            ("Окно Windows легче для компьютера: при неподвижном фоне кадр рисуется на 20–29 % быстрее, меньше подвисаний", "The Windows window is lighter: with a standing background a frame takes 20–29 % less time, fewer stutters"),
+        ],
+    },
+    Version {
         number: "1.9.2",
         added: &[
             ("Новое жидкое стекло: кромка преломляет фон, как настоящая. Можно вернуть прежнее или выключить совсем", "New liquid glass: its edge bends the background like a real one. The old glass can be brought back, or all of it switched off"),

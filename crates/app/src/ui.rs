@@ -69,6 +69,10 @@ pub struct Events {
 }
 
 pub struct Ui {
+    /// The part of the icon strip one icon takes, the icons it was built of and the picture it is.
+    strip: [f32; 2],
+    strip_of: (Vec<usize>, u64),
+    wrapped: rustc_hash::FxHashMap<(u32, u32, u32, u32), rustc_hash::FxHashMap<String, Vec<String>>>,
     pub g: Gfx,
     pub t: Text,
     pub scale: f32,
@@ -140,12 +144,19 @@ pub fn id(x: impl Hash) -> u64 {
     h.finish() | 1
 }
 
+/// Side of a program's icon in pixels, and how many of them the one picture of a frame holds.
+pub const ICON_SIDE: usize = 64;
+const STRIP_COLS: usize = 8;
+pub const STRIP_MOST: usize = STRIP_COLS * (2048 / ICON_SIDE);
 pub const SOFT: f32 = 340.0;
 pub const QUICK: f32 = 760.0;
 
 impl Ui {
     pub fn new(g: Gfx, scale: f32, light: f32, eco: bool) -> Ui {
         Ui {
+            strip: [0.0; 2],
+            strip_of: (vec![], u64::MAX),
+            wrapped: Default::default(),
             g,
             t: Text::default(),
             scale,
@@ -492,6 +503,41 @@ impl Ui {
         };
         self.put(l, q);
     }
+    /// The icons of a list, one picture for all of them: it takes the room of the one picture a
+    /// frame has. `icon_cell` then draws one by its place in the list.
+    pub fn icon_strip(&mut self, icons: &[Option<std::rc::Rc<Vec<u32>>>]) {
+        let (size, cols) = (ICON_SIDE, STRIP_COLS);
+        let shown: Vec<usize> = icons.iter().take(STRIP_MOST).map(|i| i.as_ref().map_or(0, |i| i.as_ptr() as usize)).collect();
+        // Still the one picture the graphics hold: nothing to build or send.
+        if shown == self.strip_of.0 && self.g.pictures == self.strip_of.1 {
+            return;
+        }
+        let rows = icons.len().min(STRIP_MOST).div_ceil(cols);
+        let mut px = vec![0u32; size * cols * size * rows];
+        for (i, icon) in icons.iter().take(STRIP_MOST).enumerate() {
+            let Some(icon) = icon else { continue };
+            for y in 0..size {
+                let at = ((i / cols) * size + y) * size * cols + (i % cols) * size;
+                px[at..at + size].copy_from_slice(&icon[y * size..(y + 1) * size]);
+            }
+        }
+        let uv = self.g.upload((size * cols) as u32, (size * rows) as u32, &px);
+        self.strip = [uv[0] / cols as f32, uv[1] / rows.max(1) as f32];
+        self.strip_of = (shown, self.g.pictures);
+    }
+    pub fn icon_cell(&mut self, l: L, r: Rect, cell: usize) {
+        let [w, h] = self.strip;
+        let q = Quad {
+            rect: self.px(r),
+            clip: self.clip_px(),
+            color: [1.0, 1.0, 1.0, self.alpha],
+            // The picture has its own shape: clear where it is clear.
+            color2: [1.0, 0.0, 0.0, 0.0],
+            a: [0.0, 0.0, 0.0, 3.0],
+            b: [w, h, (cell % STRIP_COLS) as f32 * w, (cell / STRIP_COLS) as f32 * h],
+        };
+        self.put(l, q);
+    }
     /// A large frosted sheet that carries text.
     pub fn pane(&mut self, r: Rect, radius: f32) {
         let t = 0.46 + 0.10 * self.light;
@@ -582,7 +628,7 @@ impl Ui {
         self.text_c(l, s, cx - w / 2.0, y, size, weight, c);
     }
     pub fn icon(&mut self, l: L, c: char, cx: f32, cy: f32, size: f32, color: [f32; 4]) {
-        let st = Style { face: Face::Icons, px: size * self.scale, weight: 400.0 };
+        let st = Style { face: crate::text::icon_face(c), px: size * self.scale, weight: 400.0 };
         let (color, clip, k) = (self.faded(color), self.clip_px(), self.scale);
         let x = cx - size / 2.0;
         let l = self.layer(l);
@@ -598,17 +644,25 @@ impl Ui {
         );
     }
     pub fn wrap(&mut self, s: &str, width: f32, size: f32, weight: f32) -> Vec<String> {
+        let st = self.style(size, weight);
+        let key = (width.to_bits(), st.px.to_bits(), st.weight.to_bits(), self.scale.to_bits());
+        if let Some(lines) = self.wrapped.get(&key).and_then(|by_text| by_text.get(s)) {
+            return lines.clone();
+        }
         let mut lines = vec![String::new()];
         for word in s.split(' ') {
             let last = lines.last_mut().expect("never empty");
             let joined = if last.is_empty() { word.to_string() } else { format!("{last} {word}") };
-            let st = self.style(size, weight);
-            if !last.is_empty() && self.t.width(&joined, st) / self.scale > width {
+            if !last.is_empty() && self.t.layout(&joined, st, |_, _| {}) / self.scale > width {
                 lines.push(word.to_string());
             } else {
                 *last = joined;
             }
         }
+        if self.wrapped.values().map(|by_text| by_text.len()).sum::<usize>() >= 600 {
+            self.wrapped.clear();
+        }
+        self.wrapped.entry(key).or_default().insert(s.to_string(), lines.clone());
         lines
     }
     /// Several lines of text; `y` is the first baseline. Returns the height used.

@@ -53,8 +53,8 @@ fn heading(step: usize) -> (&'static str, &'static str) {
         _ => (
             tr("Готово", "All set"),
             tr(
-                "Просто печатайте где угодно. Не понравилась замена: дважды нажмите Shift, и слово вернётся.",
-                "Just type anywhere. If a change is wrong, press Shift twice to get your word back.",
+                "Кнопка «Печатать» включит исправления в других программах. Не понравилась замена: дважды нажмите Shift, и слово вернётся.",
+                "Start typing turns corrections on in other programs. If a change is wrong, press Shift twice to get your word back.",
             ),
         ),
     }
@@ -141,6 +141,8 @@ impl Welcome {
         if forward || skip {
             d.leave();
             if self.step == LAST {
+                // What the last screen promises: corrections everywhere.
+                crate::ipc::action(crate::host::ENABLE);
                 out = Step::Done;
             } else {
                 self.go(ui, self.step + 1);

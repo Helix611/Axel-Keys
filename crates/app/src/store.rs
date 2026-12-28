@@ -586,14 +586,31 @@ pub fn save_stats(s: &Stats) {
     }
 }
 
-/// Programs seen in front, newest first, so that the list in the settings survives a restart. Only
-/// their names and what kind they are.
+/// Programs seen in front, newest first, so that the list in the settings survives a restart: their
+/// names, what kind they are and where the file is, for its icon.
 const PROGRAMS: &str = "programs.json";
 pub fn load_programs() -> Vec<(String, crate::apps::Class)> {
-    read_capped(&dir().join(PROGRAMS), TEXT_MOST).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    let rows: Vec<Vec<serde_json::Value>> = read_capped(&dir().join(PROGRAMS), TEXT_MOST).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    rows.into_iter()
+        .filter_map(|row| {
+            let name = row.first()?.as_str()?.to_string();
+            let class = serde_json::from_value(row.get(1)?.clone()).ok()?;
+            if let Some(path) = row.get(2).and_then(|p| p.as_str()) {
+                crate::icons::note(&name, path);
+            }
+            Some((name, class))
+        })
+        .collect()
 }
 pub fn save_programs(v: &[(String, crate::apps::Class)]) {
-    if let Ok(b) = serde_json::to_vec(v) {
+    let rows: Vec<serde_json::Value> = v
+        .iter()
+        .map(|(name, class)| match crate::icons::path(name) {
+            Some(path) => serde_json::json!([name, class, path]),
+            None => serde_json::json!([name, class]),
+        })
+        .collect();
+    if let Ok(b) = serde_json::to_vec(&rows) {
         write(PROGRAMS, &b);
     }
 }

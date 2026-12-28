@@ -91,7 +91,7 @@ python3 -B quality.py
 
 | Что вы меняли | Ещё запустить |
 |---|---|
-| Ввод и X11: `bridge.py`, `app_rules.py`, `layout.py` | `python3 -B test_ibus.py --advanced`, `python3 -B test_layout.py` |
+| Ввод и X11: `bridge.py`, `app_rules.py`, `layout.py` | `python3 -B test_rules.py`, `python3 -B test_ibus.py --advanced`, `python3 -B test_layout.py` |
 | Wayland: `wayland.py` | `python3 -B test_wayland.py` (GNOME), `python3 -B test_wayland.py sway` |
 | Обновления: `updates.py`, `launch.py` | `sh package.sh`, затем `python3 -B test_updates.py dist/AxelKeys-linux-amd64.tar.gz` |
 | Окно: `gui`, `desktop.py` | `python3 -B test_ui.py` |

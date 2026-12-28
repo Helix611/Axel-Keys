@@ -80,6 +80,7 @@ struct Inbox {
     dpi: Option<u32>,
     close: bool,
     dirty: bool,
+    exposed: bool,
     last: Option<Instant>,
 }
 
@@ -459,6 +460,19 @@ fn watch_live(watching: bool) {
     }
 }
 
+/// The theme of Windows, asked of the registry at most twice a second instead of on every frame.
+fn system_light() -> bool {
+    thread_local!(static SEEN: Cell<Option<(Instant, bool)>> = const { Cell::new(None) });
+    match SEEN.get() {
+        Some((at, light)) if at.elapsed() < Duration::from_millis(500) => light,
+        _ => {
+            let light = crate::system_is_light();
+            SEEN.set(Some((Instant::now(), light)));
+            light
+        }
+    }
+}
+
 fn appearance() -> (bool, f32) {
     let (eco, theme) = SHARED.get().map_or((false, Theme::Dark), |s| {
         let set = read(&s.settings);
@@ -466,7 +480,7 @@ fn appearance() -> (bool, f32) {
     });
     let light = match theme {
         Theme::Light => true,
-        Theme::System => crate::system_is_light(),
+        Theme::System => system_light(),
         _ => false,
     };
     (eco, if light { 1.0 } else { 0.0 })
@@ -514,7 +528,7 @@ pub fn frame() -> Option<Duration> {
             }
         }
         let look = Look::now();
-        let (e, size, dpi, recent, dirty) = INBOX.with(|i| {
+        let (e, size, dpi, recent, dirty, exposed) = INBOX.with(|i| {
             let mut i = i.borrow_mut();
             quit = i.close;
             let keep = Events { mouse: i.e.mouse, down: i.e.down, ..Default::default() };
@@ -525,10 +539,14 @@ pub fn frame() -> Option<Duration> {
                 i.dpi.take(),
                 i.last.is_some_and(|t| t.elapsed() < Duration::from_millis(250)),
                 std::mem::take(&mut i.dirty),
+                std::mem::take(&mut i.exposed),
             )
         });
         if quit {
             return None;
+        }
+        if exposed {
+            w.ui.g.expose();
         }
         let (eco, to) = appearance();
         let elapsed = w.frame.elapsed();
@@ -827,6 +845,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 INBOX.with(|i| {
                     if let Ok(mut i) = i.try_borrow_mut() {
                         i.dirty = true;
+                        i.exposed = true;
                     }
                 });
                 return LRESULT(0);

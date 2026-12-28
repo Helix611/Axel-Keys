@@ -57,7 +57,8 @@ fn decode(b:&[u8;432])->io::Result<Settings>{
     s.accept=get(&[AcceptKey::Tab,AcceptKey::Right,AcceptKey::RightAlt],b[418])?;
     s.theme=get(&[Theme::Dark,Theme::Light,Theme::System],b[419])?;s.lang=get(&LANG,b[420])?;
     s.undo=get(&[UndoKey::DoubleShift,UndoKey::CtrlAltZ,UndoKey::CtrlAltBackspace,UndoKey::Off],b[423])?;
-    s.keys_set=b[425].min(9);
+    // One past the ready sets: the person's own sound.
+    s.keys_set=b[425].min(crate::keysound::SETS as u8);
     Ok(s)
 }
 fn encode(s:&Settings)->[u8;432] {
@@ -89,7 +90,18 @@ pub(super) fn load(r: &mut impl Read)->io::Result<Settings>{
     for _ in 0..size(r,4096)? {s.lists.short.push((string(r)?,string(r)?));}
     for _ in 0..size(r,4096)? {s.lists.tab_only.push(string(r)?);}
     read_look(&bytes(r,LOOK_MOST)?,&mut s);
+    s.drill.custom=String::from_utf8(bytes(r,CUSTOM_MOST)?).map_err(|_|invalid())?;
     Ok(s)
+}
+/// The person's own training text: at most 5000 characters.
+const CUSTOM_MOST:usize=40000;
+static SENT_CUSTOM:Mutex<Option<String>>=Mutex::new(None);
+/// One byte and the text when it differs from the last one sent, otherwise nothing.
+pub(super) fn custom(s:&Settings)->Vec<u8> {
+    let mut sent=lock(&SENT_CUSTOM);
+    if sent.as_ref()==Some(&s.drill.custom) || s.drill.custom.len()>=CUSTOM_MOST {return Vec::new();}
+    *sent=Some(s.drill.custom.clone());
+    [&[1],s.drill.custom.as_bytes()].concat()
 }
 /// Glass, shapes, movement and the person's own looks: one text, read number by number.
 const LOOK_MOST:usize=256<<10;
@@ -136,6 +148,12 @@ mod tests {
         let mut s=Settings::default();s.lang=UiLang::En;s.theme=Theme::Light;s.accent=Some([0,1,2]);s.caps_hotkey=s.hotkey;s.keys_on=true;
         s.skin=skin::Skin{bend:1.5,near_colour:Some([1,2,3]),glass:false,..skin::Skin::soft()};s.views=vec![views::View::of(&s,"Ночь")];
         s.lists.short.push(("спс".into(),"спасибо".into()));s.lists.own.push("Linux".into());s.lists.tab_only.push("спс".into());s.lists.banned.push("xyz".into());
-        for m in MODE {s.drill.mode=m;let mut bytes=vec![];send(&mut bytes,&s).unwrap();put(&mut bytes,&look_text(&s)).unwrap();assert_eq!(load(&mut &bytes[..]).unwrap(),s);}
+        s.drill.custom="мама мыла раму\nsecond line".into();s.keys_set=crate::keysound::SETS as u8;
+        for m in MODE {s.drill.mode=m;let mut bytes=vec![];send(&mut bytes,&s).unwrap();put(&mut bytes,&look_text(&s)).unwrap();put(&mut bytes,s.drill.custom.as_bytes()).unwrap();assert_eq!(load(&mut &bytes[..]).unwrap(),s);}
+        // Sent once, then only when it changes; an emptied text is a change too.
+        assert_eq!(custom(&s)[1..],*s.drill.custom.as_bytes());
+        assert!(custom(&s).is_empty());
+        s.drill.custom.clear();
+        assert_eq!(custom(&s),[1]);
     }
 }

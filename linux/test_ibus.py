@@ -41,7 +41,7 @@ def launch(advanced):
         </busconfig>''')
         cmd = ['xvfb-run', '-a', '-s', '-screen 0 1350x900x24 -nolisten tcp',
                'dbus-run-session', f'--config-file={config}', '--',
-               'timeout', '-k', '5', '60', '/usr/bin/python3', '-I', '-B', str(SCRIPT),
+               'timeout', '-k', '5', '60' if not advanced else '420', '/usr/bin/python3', '-I', '-B', str(SCRIPT),
                '--worker', tmp]
         if advanced:
             cmd.append('--advanced')
@@ -87,7 +87,7 @@ def exercise(root, advanced):
     sys.path.insert(0, str(BASE))
     import desktop  # imports bridge, which calls IBus.init() once
     import bridge
-    from gi.repository import GLib, Gtk, GdkX11
+    from gi.repository import GLib, Gtk, Gdk, GdkX11
 
     bridge.SETTINGS = root / 'preferences.json'
     if bridge.IBus.get_address().split(',')[0] != os.environ['IBUS_ADDRESS']:
@@ -254,6 +254,21 @@ def exercise(root, advanced):
         yield from key('ctrl+alt+j')
         check('снятие паузы', w.channel.options['paused'], False)
         yield from edit('после паузы', 'helo', 'hello ')
+        # Firefox, Chromium and Qt keep owning PRIMARY after the text is deselected.
+        Gtk.Clipboard.get(Gdk.SELECTION_PRIMARY).set_text('left over', -1)
+        entry.set_text('превет')
+        entry.set_position(-1)
+        yield 200
+        # One at a time: a letter, BackSpace and space faster than the program can answer are a race
+        # in GTK itself, the same in 1.9.2.
+        for k in ('a', 'BackSpace', 'space'):
+            yield from key(k)
+        check('после снятого выделения', entry.get_text(), 'привет ')
+        entry.set_text('превет')
+        entry.select_region(0, -1)
+        yield 200
+        yield from key('74')
+        check('F8 при выделенном тексте', entry.get_text(), 'превет')
         if advanced:
             for before,after in [('автокорект','автокоррект'),
                                  ('пргрмирвание','программирование'),

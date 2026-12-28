@@ -9,10 +9,12 @@ version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 app="$root/deb/opt/axel-keys"
-mkdir -p "$app/AxelKeys" "$root/deb/DEBIAN" "$root/deb/usr/share/applications" "$root/deb/etc/apparmor.d" \
+mkdir -p "$app/AxelKeys" "$root/deb/DEBIAN" "$root/deb/usr/share/applications" \
     "$root/deb/usr/share/doc/axel-keys" dist
 install -m 755 axel-linux axel-ui "$app/"
 for f in *.py; do case "$f" in test_*|benchmark.py|quality.py|selftest.py) ;; *) install -m 644 "$f" "$app/";; esac; done
+# Executable, so that a desktop entry may name it in TryExec.
+chmod 755 "$app/launch.py"
 install -m 644 axel.png symbols.ttf defaults.json \
     fonts-font-awesome.txt fonts-liberation.txt "$app/"
 printf '%s\n' "$version" > "$app/VERSION"
@@ -33,16 +35,6 @@ Categories=Utility;Accessibility;
 Terminal=false
 StartupNotify=true
 EOF
-# Ubuntu 24.04 forbids user namespaces to programs without a profile. The engine runs in one, with no
-# network and no files, so the package gives this right to its own copy of bubblewrap and to nothing else.
-cat > "$root/deb/etc/apparmor.d/axel-keys" <<'EOF'
-abi <abi/4.0>,
-include <tunables/global>
-
-profile axel-keys-bwrap /opt/axel-keys/bwrap flags=(unconfined) {
-  userns,
-}
-EOF
 cat > "$root/deb/DEBIAN/control" <<EOF
 Package: axel-keys
 Version: $version
@@ -52,7 +44,7 @@ Homepage: https://github.com/axelsadovv/Axel-Keys
 Section: utils
 Priority: optional
 Installed-Size: $(du -sk "$app" | cut -f1)
-Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, python3-cairo, python3-xlib, gir1.2-gtk-3.0, gir1.2-ibus-1.0, ibus, ibus-gtk3, bubblewrap, gir1.2-atspi-2.0, at-spi2-core
+Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, python3-cairo, python3-xlib, gir1.2-gtk-3.0, gir1.2-ibus-1.0, ibus, ibus-gtk3, ibus-gtk4, bubblewrap, gir1.2-atspi-2.0, at-spi2-core
 Recommends: gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-pulseaudio
 Suggests: gir1.2-xapp-1.0
 Description: Corrects typos and the keyboard layout as you type
@@ -60,21 +52,34 @@ Description: Corrects typos and the keyboard layout as you type
  English second. Everything happens on this computer: no text leaves it.
  Typing in other programs needs IBus, under X11 or Wayland.
 EOF
-cat > "$root/deb/DEBIAN/conffiles" <<'EOF'
-/etc/apparmor.d/axel-keys
-EOF
 cat > "$root/deb/DEBIAN/triggers" <<'EOF'
 interest-noawait /usr/bin/bwrap
 EOF
+# Ubuntu 24.04 forbids user namespaces to programs without a profile. The engine runs in one, with no
+# network and no files, so the package gives this right to its own copy of bubblewrap and to nothing else.
+# The profile is written on installation and not shipped: AppArmor 3 (Ubuntu 22.04, Debian 12, Mint 21)
+# cannot read it, would fail on it at every start and forbids nothing anyway.
 cat > "$root/deb/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
 # On installation and whenever bubblewrap itself is updated.
 if [ "$1" = configure ] || [ "$1" = triggered ]; then
     install -m 755 /usr/bin/bwrap /opt/axel-keys/bwrap
-    if [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then
-        # An older AppArmor does not know `userns` and does not forbid it either.
-        apparmor_parser -r -T -W /etc/apparmor.d/axel-keys 2>/dev/null || true
+    if [ -e /etc/apparmor.d/abi/4.0 ]; then
+        cat > /etc/apparmor.d/axel-keys <<'PROFILE'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile axel-keys-bwrap /opt/axel-keys/bwrap flags=(unconfined) {
+  userns,
+}
+PROFILE
+        if [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then
+            apparmor_parser -r -T -W /etc/apparmor.d/axel-keys 2>/dev/null || true
+        fi
+    else
+        # Versions up to 1.9.2 put it here on every system.
+        rm -f /etc/apparmor.d/axel-keys
     fi
 fi
 EOF
@@ -86,6 +91,7 @@ if [ "$1" = remove ]; then
     if [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then
         apparmor_parser -R /etc/apparmor.d/axel-keys 2>/dev/null || true
     fi
+    rm -f /etc/apparmor.d/axel-keys
 fi
 EOF
 chmod 755 "$root/deb/DEBIAN/postinst" "$root/deb/DEBIAN/prerm"
@@ -103,7 +109,8 @@ Summary: Corrects typos and the keyboard layout as you type
 License: Custom, see /opt/axel-keys/LICENSE
 URL: https://github.com/axelsadovv/Axel-Keys
 AutoReqProv: no
-Requires: python3 >= 3.10, python3-gobject, python3-cairo, python3-xlib, gtk3, ibus, ibus-gtk3, bubblewrap, at-spi2-core
+Requires: python3 >= 3.10, python3-gobject, python3-cairo, python3-xlib, gtk3, ibus, ibus-gtk3, ibus-gtk4, bubblewrap, at-spi2-core
+Recommends: gstreamer1, gstreamer1-plugins-base, gstreamer1-plugins-good
 %description
 Axel Keys mends slips, the wrong layout, spaces and commas, Russian first and
 English second. Everything happens on this computer: no text leaves it.
@@ -135,7 +142,8 @@ depend = gtk3
 depend = ibus
 depend = bubblewrap
 depend = at-spi2-core
-optdepend = gst-python: sounds
+depend = gst-plugins-base
+depend = gst-plugins-good
 EOF
 tar -C "$files" --owner=0 --group=0 -czf dist/AxelKeys-linux-arch.pkg.tar.gz .PKGINFO opt usr
 ls -l dist

@@ -607,15 +607,19 @@ impl Ui {
         );
     }
     pub fn wrap(&mut self, s: &str, width: f32, size: f32, weight: f32) -> Vec<String> {
-        let mut lines = vec![String::new()];
-        for word in s.split(' ') {
-            let last = lines.last_mut().expect("never empty");
-            let joined = if last.is_empty() { word.to_string() } else { format!("{last} {word}") };
-            let st = self.style(size, weight);
-            if !last.is_empty() && self.t.width(&joined, st) / self.scale > width {
-                lines.push(word.to_string());
-            } else {
-                *last = joined;
+        let mut lines = vec![];
+        // A new line in the text starts a new line on the screen: commands to be typed stay whole.
+        for part in s.split('\n') {
+            lines.push(String::new());
+            for word in part.split(' ') {
+                let last = lines.last_mut().expect("never empty");
+                let joined = if last.is_empty() { word.to_string() } else { format!("{last} {word}") };
+                let st = self.style(size, weight);
+                if !last.is_empty() && self.t.width(&joined, st) / self.scale > width {
+                    lines.push(word.to_string());
+                } else {
+                    *last = joined;
+                }
             }
         }
         lines

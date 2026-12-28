@@ -1399,7 +1399,7 @@ impl Trainer {
         let (x, y) = (r.x + 14.0, r.y + 170.0);
         let w = ui.text(L::Ink, name, x, y + 5.0, 13.0, 500.0, 0.8);
         if ui.hover(rect(x, y - 12.0, w, 24.0)) {
-            let tip = tr("Тест с замедленными часами Windows не засчитывается", "A test taken with a slowed clock does not count");
+            let tip = tr("Тест с замедленными часами системы не засчитывается", "A test taken with a slowed clock does not count");
             ui.tip(tip.into(), x + w / 2.0, y - 12.0);
         }
         find::mark(name, rect(x, y - 16.0, w + 56.0, 32.0));
@@ -1665,7 +1665,7 @@ impl Trainer {
         } else if self.repeated {
             Some(tr("повтор текста, не засчитан", "a repeated text, not counted"))
         } else if s.invalid == Some(Invalid::Clock) {
-            Some(tr("не засчитан: часы программы отстают от часов Windows", "invalid: the program's clock lags behind Windows'"))
+            Some(tr("не засчитан: часы программы отстают от часов системы", "invalid: the program's clock lags behind the system's"))
         } else if done.clean == Some(0) {
             Some(tr("не засчитан: ни одного слова", "invalid: not a single word"))
         } else {
@@ -2147,7 +2147,7 @@ impl Trainer {
         if rain.over() {
             let col = ui.ink(1.0);
             let line = if rain.clock.slowed() {
-                tr("Не засчитано: часы программы отстают от часов Windows", "Not counted: the program's clock lags behind Windows'").to_string()
+                tr("Не засчитано: часы программы отстают от часов системы", "Not counted: the program's clock lags behind the system's").to_string()
             } else if rain.score > 0 && best == rain.score {
                 format!("{} {}", tr("Рекорд:", "A record:"), number(rain.score))
             } else {

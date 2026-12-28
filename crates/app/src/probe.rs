@@ -231,9 +231,10 @@ pub fn refresh(moved: bool) {
     let here = !cfg!(debug_assertions) || std::env::var("AXELKEYS_ONLY").map_or(true, |o| o == name);
     let (on, sounds) = (m.on && here, m.sounds && here);
     if !path.is_empty() && class != Class::Remote && name != "axelkeys" {
+        let moved = crate::icons::note(&name, &path);
         let changed = {
             let mut seen = lock(&SEEN);
-            remember(&mut seen, &name, class).then(|| seen.clone())
+            (remember(&mut seen, &name, class) || moved).then(|| seen.clone())
         };
         if let Some(seen) = changed {
             crate::store::save_programs(&seen);

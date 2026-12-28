@@ -4,6 +4,8 @@ import json
 import os
 import re
 import select
+import shutil
+import subprocess
 import sys
 from subprocess import TimeoutExpired
 import time
@@ -203,6 +205,51 @@ class Channel:
         except TimeoutExpired:GLib.timeout_add(200,lambda:self.proc.poll() is None)
 
 
+# Keys that move the caret or edit text: what is typed next may continue a word that is already there.
+NAVIGATION = frozenset((IBus.KEY_BackSpace,IBus.KEY_Delete,IBus.KEY_Left,IBus.KEY_Right,IBus.KEY_Up,
+    IBus.KEY_Down,IBus.KEY_Home,IBus.KEY_End,IBus.KEY_Page_Up,IBus.KEY_Page_Down,IBus.KEY_KP_Left,
+    IBus.KEY_KP_Right,IBus.KEY_KP_Up,IBus.KEY_KP_Down,IBus.KEY_KP_Home,IBus.KEY_KP_End,
+    IBus.KEY_KP_Page_Up,IBus.KEY_KP_Page_Down,IBus.KEY_KP_Delete))
+# Keys that alone do nothing to the text: pressing one must not end the composed word.
+MODIFIERS = (IBus.KEY_Shift_L,IBus.KEY_Shift_R,IBus.KEY_Caps_Lock,IBus.KEY_Control_L,IBus.KEY_Control_R,
+    IBus.KEY_Alt_L,IBus.KEY_Alt_R,IBus.KEY_Super_L,IBus.KEY_Super_R,IBus.KEY_Meta_L,IBus.KEY_Meta_R,
+    IBus.KEY_ISO_Level3_Shift)
+
+
+class Primary:
+    """Is the X PRIMARY selection newer than the last typed character?
+
+    Firefox, Chromium and Qt keep owning PRIMARY after the text is deselected. A live selection
+    cannot outlast typing: the character replaces or cancels it. So an owner that has not changed
+    since the last typed character is left over. Without XFixes every owner counts, as before."""
+    def __init__(self,x):
+        self.x=x;self.fresh=True;self.watching=False
+        try:
+            from Xlib.ext import xfixes
+            if x.has_extension('XFIXES'):
+                x.xfixes_query_version()
+                x.xfixes_select_selection_input(x.screen().root,Xatom.PRIMARY,xfixes.XFixesSetSelectionOwnerNotifyMask)
+                self.watching=True
+        except Exception:pass
+
+    def drain(self):
+        """Read what came before the last reply of the server."""
+        while self.x.pending_events():
+            if getattr(self.x.next_event(),'selection',None)==Xatom.PRIMARY:self.fresh=True
+
+    def live(self):
+        if not self.watching:return True
+        self.drain();return self.fresh
+
+    def typed(self):
+        if not self.watching:return
+        self.x.get_selection_owner(Xatom.PRIMARY)  # a round trip: earlier changes arrive before it
+        self.drain();self.fresh=False
+
+    def doubt(self):
+        self.fresh=True
+
+
 class Axel(IBus.Engine):
     __gtype_name__ = 'AxelKeysDesktopIBus'
     channel = None
@@ -210,6 +257,27 @@ class Axel(IBus.Engine):
     timer = last_shift = 0
     proposal = undo = None
     x11 = None
+    primary = None
+
+    def watch_primary(self):
+        # One watcher for all fields: they share the X connection its events come to.
+        if Axel.primary is None or Axel.primary.x is not self.x11:Axel.primary=Primary(self.x11)
+        return Axel.primary
+
+    def note_selection(self,keyval,state):
+        """After a key: typing ends a selection, a few shortcuts make one."""
+        if state&MOD.RELEASE_MASK or not self.focused or self.x11 is None or hasattr(self.x11,'names'):return
+        try:
+            watch=self.watch_primary()
+            chord=state&(BLOCKED&~MOD.SHIFT_MASK)
+            if (state&MOD.SHIFT_MASK and keyval in NAVIGATION and keyval not in (IBus.KEY_BackSpace,IBus.KEY_Delete)
+                    or chord==MOD.CONTROL_MASK and keyval in (IBus.KEY_a,IBus.KEY_A,IBus.KEY_Cyrillic_ef,IBus.KEY_Cyrillic_EF)):
+                watch.doubt()
+            elif not chord and (keyval in (IBus.KEY_BackSpace,IBus.KEY_Delete)
+                    or (IBus.keyval_to_unicode(keyval) or '\0').isprintable()):
+                watch.typed()
+        except Exception:
+            if Axel.primary:Axel.primary.doubt()
 
     def selection(self):
         # GTK3 can report identical cursor/anchor even with selected text. A
@@ -220,6 +288,7 @@ class Axel(IBus.Engine):
             x=self.x11
             owner=x.get_selection_owner(Xatom.PRIMARY)
             if owner==X.NONE:return False
+            if not self.watch_primary().live():return False
             from Xlib.ext import res
             if not x.has_extension('X-Resource'):return True
             focus=x.get_input_focus().focus
@@ -250,16 +319,28 @@ class Axel(IBus.Engine):
         except Exception:pass
         return True
 
-    def eligible(self,allow_paused=False,sound=False,helium=False):
+    def field(self,allow_paused=False):
+        """A plain text field with the keyboard, never a password."""
         purpose, hints = self.get_content_type()
         return (self.enabled and self.focused and self.channel and self.channel.ready and (allow_paused or not self.channel.options.get('paused'))
-                and self.client_capabilities & (IBus.Capabilite.PREEDIT_TEXT if helium else IBus.Capabilite.SURROUNDING_TEXT)
                 and purpose in (IBus.InputPurpose.FREE_FORM, IBus.InputPurpose.ALPHA)
-                and not hints & (IBus.InputHints.PRIVATE | IBus.InputHints.NO_SPELLCHECK) and not self.fullscreen()
+                and not hints & (IBus.InputHints.PRIVATE | IBus.InputHints.NO_SPELLCHECK) and not self.fullscreen())
+
+    def eligible(self,allow_paused=False,sound=False,helium=False):
+        return (self.field(allow_paused)
+                and self.client_capabilities & (IBus.Capabilite.PREEDIT_TEXT if helium else IBus.Capabilite.SURROUNDING_TEXT)
                 and (self.channel.rules.mode(self.x11,helium=helium)==('sound' if sound else 'on') if self.channel.rules else not helium))
 
+    def audible(self):
+        """Keys sound where input is on or 'sound only', whether or not the program shows its text."""
+        return bool(self.field() and (not self.channel.rules or self.channel.rules.mode(self.x11) in ('on','sound')))
+
+    def arm_tap(self,keyval,state):
+        key=(0,IBus.KEY_Control_L,IBus.KEY_Control_R)[getattr(self.channel,'layout_key',0)]
+        if key and not state&BLOCKED and keyval==key:self.ctrl_tap=keyval,time.monotonic()
+
     def reset_context(self):
-        self.composition='';self.skip_token=False
+        self.composition='';self.skip_token=False;self.tail=''
         self.clear_preview()
         self.undo = self.undo_group = None
         self.last_fix=None;self.ctrl_tap=None
@@ -285,6 +366,8 @@ class Axel(IBus.Engine):
 
     def do_focus_in(self):
         self.focused = True
+        # Another field of the same program may show its old selection again.
+        if self.primary:self.primary.doubt()
         self.reset_context()
 
     def do_focus_out(self):
@@ -396,6 +479,8 @@ class Axel(IBus.Engine):
 
     composition=''
     skip_token=False
+    # What went into a field whose text cannot be read, as far as it is known.
+    tail=''
 
     def compose(self,word):
         self.composition=word
@@ -405,7 +490,7 @@ class Axel(IBus.Engine):
         # No surrounding text: edit only the client's visible IME composition.
         if not self.eligible(helium=True):return False
         word=self.composition
-        if keyval in (IBus.KEY_Shift_L,IBus.KEY_Shift_R,IBus.KEY_Caps_Lock):return False
+        if keyval in MODIFIERS:return False
         plain=not state & (BLOCKED & ~MOD.SHIFT_MASK)
         char=(IBus.keyval_to_unicode(keyval) or '') if plain else ''
         if plain and keyval==IBus.KEY_BackSpace and word:
@@ -417,25 +502,49 @@ class Axel(IBus.Engine):
         space=plain and keyval==IBus.KEY_space
         check=plain and keyval==IBus.KEY_F8
         enter=plain and keyval in (IBus.KEY_Return,IBus.KEY_KP_Enter)
-        self.skip_token=bool(not space and char and char.isprintable())
+        # The caret moved or a letter of an old word was erased: leave the rest of that word alone.
+        # Where the whole field was erased, or what is left of it ends a word, the next one is new.
+        if keyval==IBus.KEY_BackSpace and plain:
+            if self.tail:
+                self.tail=self.tail[:-1];self.skip_token=self.tail[-1:].isalpha()
+        elif keyval==IBus.KEY_BackSpace or keyval in (IBus.KEY_a,IBus.KEY_Cyrillic_ef) and state&MOD.CONTROL_MASK:
+            self.tail='';self.skip_token=False
+        elif keyval in (IBus.KEY_Delete,IBus.KEY_KP_Delete):
+            # It takes what is ahead of the caret: whether a word is unfinished stays as it was.
+            self.tail=''
+        elif keyval in NAVIGATION:
+            self.tail='';self.skip_token=True
+        else:
+            self.skip_token=bool(not space and char and char.isprintable())
+            if not word:self.tail=(self.tail+char)[-80:]
         if not word:return False
         o=self.channel.options
         target=None
         if check or ((space or (enter and o['fix_on_enter'])) and self.auto and not o.get('confirm') and not state&MOD.SHIFT_MASK):
             target=self.channel.ask('',word,explicit=check)
         self.compose('')
-        self.commit_text(TEXT((target[1] if target else word)+(' ' if space else '')))
+        written=(target[1] if target else word)+(' ' if space else '')
+        self.tail=(self.tail+written)[-80:]
+        self.commit_text(TEXT(written))
         if target and target[2]:self.switch_group(target[2])
         if target and self.channel.count:self.channel.count(False,len(target[1])-len(word))
         if (space or enter) and self.channel.on_word:self.channel.on_word()
         return bool(space or check)
 
     def do_process_key_event(self, keyval, keycode, state):
+        handled=self.process_key(keyval,keycode,state)
+        if self.client_capabilities & IBus.Capabilite.SURROUNDING_TEXT:self.note_selection(keyval,state)
+        return handled
+
+    def process_key(self, keyval, keycode, state):
         tap=getattr(self,'ctrl_tap',None);self.ctrl_tap=None
-        if state & MOD.RELEASE_MASK:
-            if tap and tap[0]==keyval and time.monotonic()-tap[1]<.28 and self.eligible():self.switch_group()
-            return False
         limited=not (self.client_capabilities & IBus.Capabilite.SURROUNDING_TEXT)
+        if state & MOD.RELEASE_MASK:
+            if tap and tap[0]==keyval and time.monotonic()-tap[1]<.28 and self.eligible(helium=limited):
+                # The other layout must not go on inside the composed word.
+                if limited and self.composition:word=self.composition;self.compose('');self.commit_text(TEXT(word))
+                self.switch_group()
+            return False
         if self.channel and self.channel.pause and getattr(self.channel,'hotkey',None) and shortcut(keyval,state)==self.channel.hotkey and self.eligible(True,helium=limited):
             if limited and self.composition:
                 word=self.composition;self.compose('');self.commit_text(TEXT(word))
@@ -444,13 +553,23 @@ class Axel(IBus.Engine):
                 self.last_pause=time.monotonic();self.channel.pause();self.reset_context()
             return True
         if limited:
+            if not self.channel:return False
+            if (self.channel.audio and not state&(BLOCKED&~MOD.SHIFT_MASK) and (IBus.keyval_to_unicode(keyval)
+                    or keyval in (IBus.KEY_BackSpace,IBus.KEY_Return)) and self.audible()):
+                self.channel.audio(keyval in (IBus.KEY_space,IBus.KEY_Return))
+            self.arm_tap(keyval,state)
+            if self.channel.caps_hotkey and shortcut(keyval,state)==self.channel.caps_hotkey and self.eligible(helium=True):
+                # Without the text of the program only the word still being composed can be changed.
+                word=self.composition
+                if not word.isalpha():return False
+                self.compose(word.lower() if word.isupper() else word.upper());return True
             return self.helium_key(keyval,state)
         if not self.eligible():
             if self.channel and self.channel.audio and not state&BLOCKED and self.eligible(sound=True) and IBus.keyval_to_unicode(keyval):self.channel.audio(keyval==IBus.KEY_space)
             return False
         proposal = self.proposal
         self.clear_preview()
-        if not state&BLOCKED and keyval==(0,IBus.KEY_Control_L,IBus.KEY_Control_R)[self.channel.layout_key]:self.ctrl_tap=keyval,time.monotonic()
+        self.arm_tap(keyval,state)
         if self.channel.caps_hotkey and shortcut(keyval,state)==self.channel.caps_hotkey:return self.change_case()
         o=self.channel.options
         undo=o.get('undo',0)
@@ -534,6 +653,16 @@ class Axel(IBus.Engine):
         return True
 
 
+class Trouble(RuntimeError):
+    """Why input cannot be connected, in both languages; str() follows the language of the system."""
+    def __init__(self,ru,en):
+        super().__init__(ru);self.ru,self.en=ru,en
+
+    def __str__(self):
+        lang=next((os.environ[k] for k in ('LC_ALL','LC_MESSAGES','LANG') if os.environ.get(k)),'ru')
+        return self.en if lang.lower().startswith('en') else self.ru
+
+
 class Session:
     def __init__(self):
         self.bus = IBus.Bus.new()
@@ -557,21 +686,47 @@ class Session:
         desc = self.bus.get_global_engine() if self.bus.is_connected() else None
         return desc.get_name() if desc else ''
 
+    def start(self):
+        """Many desktops install IBus and never start it."""
+        daemon = shutil.which('ibus-daemon')
+        if not daemon:
+            raise Trouble('IBus не установлен. Установите пакет ibus и повторите.',
+                          'IBus is not installed. Install the ibus package and try again.')
+        stopped = Trouble('IBus не запущен и не запустился. Выполните «ibus-daemon -drx» или войдите в систему заново.',
+                          'IBus is not running and did not start. Run "ibus-daemon -drx" or log in again.')
+        try:
+            subprocess.run([daemon, '-drx'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=5, check=True)
+        except (OSError, subprocess.SubprocessError):
+            raise stopped
+        end = time.monotonic() + 5
+        while not self.bus.is_connected():
+            if time.monotonic() > end:
+                raise stopped
+            # The bus object connects by itself once the daemon has written its address.
+            if not GLib.MainContext.default().iteration(False):
+                time.sleep(.03)
+        self.bus.set_watch_ibus_signal(False)
+        self.bus.set_watch_ibus_signal(True)
+
     def register(self):
+        if not self.bus.is_connected():
+            self.start()
         self.previous = self.name()
         if not self.previous and self.bus.is_connected():
             # A new IBus (1.5.35) starts with no layout chosen at all.
             self.bus.set_global_engine('xkb:us::eng')
             self.previous = self.name()
         if not self.previous.startswith('xkb:'):
-            raise RuntimeError('Сначала выберите обычную раскладку XKB в IBus.')
+            raise Trouble('Сначала выберите обычную раскладку XKB в IBus (настройки IBus или клавиатуры).',
+                          'First choose a plain XKB keyboard layout in IBus (IBus or keyboard settings).')
         self.conn = Gio.DBusConnection.new_for_address_sync(IBus.get_address(),
             Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
             None, None)
         self.factory = IBus.Factory.new(self.conn)
         self.factory.add_engine(NAME, Axel.__gtype__)
         obj = IBus.Component.new('org.freedesktop.IBus.AxelKeysDesktop',
-            'Axel Keys', '1.9.2', '', '', '', '', '')
+            'Axel Keys', '1.9.3', '', '', '', '', '')
         obj.add_engine(IBus.EngineDesc(name=NAME, longname='Axel Keys',
             language='en', layout='default', icon=str(BASE/'axel.png'), symbol='Ax',
             description='Axel Keys · русский и английский'))

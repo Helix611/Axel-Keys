@@ -205,6 +205,15 @@ pub fn shape(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
     line(ui, k, tr("Отступы между карточками", "Space between the cards"), "", &mut s.gap, 6.0, 24.0, u.gap, |v| format!("{v:.0}"));
     line(ui, k, tr("Высота строк", "Height of the rows"), tr("Меньше: на экране помещается больше", "Less fits more on the screen"), &mut s.rows, 0.85, 1.4, u.rows, percent);
     line(ui, k, tr("Размер текста", "Size of the text"), "", &mut s.text, 0.9, 1.2, u.text, percent);
+    // In steps: a slider would run away from under the pointer as the window grows.
+    k.choice(
+        ui,
+        tr("Размер интерфейса", "Size of the interface"),
+        tr("Всё вместе с окном. Больше экрана не станет", "Everything, the window too. Never larger than the screen"),
+        &["80 %", "90 %", "100 %", "110 %", "125 %", "150 %"],
+        &[0.8, 0.9, 1.0, 1.1, 1.25, 1.5],
+        &mut s.size,
+    );
     let mut same = *s;
     same.take_shape(&u);
     if back(ui, k, "shape", same != *s) {

@@ -6,9 +6,10 @@ https://github.com/axelsadovv/Axel-Keys — условия в прилагаем
 
 После присвоения audio.raw = screen.state[0] доступны play(large=False,
 preview=False) и correct(preview=False). custom(абсолютный_путь) выбирает
-локальный PCM WAV вместо встроенных клавиш, возвращает число выделенных
-нажатий. При OSError/ValueError прежний набор остаётся активным. custom(None)
-возвращает встроенные звуки. Путь не сохраняется. stop() закрывает вывод.
+локальный PCM WAV как свой набор (он звучит, когда в настройках выбран набор 10),
+возвращает число выделенных нажатий. При OSError/ValueError прежний остаётся.
+custom(None) убирает свой. Копию файла между запусками хранит desktop.py.
+stop() закрывает вывод.
 """
 
 from array import array
@@ -256,16 +257,17 @@ class Sounds:
         volume, pitch, length, vary = struct.unpack_from('<4f', raw, 364)
         if not 0 < volume <= 1:
             return
-        own = self._own
+        # One past the ready sets: the person's own sound. Without it the first set sounds.
+        own = self._own if raw[425] >= 10 else None
         if own is not None:
             clips, pcm, rate, channels, unchanged = own
             if (raw[410] if unchanged is None else unchanged):
                 self._queue(_Voice(pcm, volume, rate / RATE, channels=channels))
                 return
         else:
-            if not self.samples or raw[425] >= 10:
+            if not self.samples:
                 return
-            start = raw[425] * 6
+            start = raw[425] * 6 if raw[425] < 10 else 0
             clips = self.samples[start:start + 6]
         vary = min(1., max(0., vary))
         clip = random.choice(clips) if vary else clips[0]

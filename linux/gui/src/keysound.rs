@@ -1,5 +1,5 @@
 pub const SETS: usize = 10;
-pub fn trouble()->Option<&'static str>{None}
+pub fn trouble()->Option<String>{Some(crate::host::get().sound).filter(|s|!s.is_empty())}
 /// The names of the sets, in the order of the file.
 pub fn names() -> [(&'static str, &'static str); SETS] {
     use crate::tr;

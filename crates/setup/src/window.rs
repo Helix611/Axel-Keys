@@ -32,6 +32,7 @@ struct Inbox {
     size: Option<(u32, u32)>,
     dpi: Option<u32>,
     close: bool,
+    exposed: bool,
     last: Option<Instant>,
 }
 
@@ -203,15 +204,18 @@ impl Win {
             // The installation goes on; the window closes itself only when it is looked at.
             return INBOX.with(|i| (!i.borrow().close).then_some(Duration::from_millis(400)));
         }
-        let (e, size, dpi, recent, close) = INBOX.with(|i| {
+        let (e, size, dpi, recent, close, exposed) = INBOX.with(|i| {
             let mut i = i.borrow_mut();
             let keep = Events { mouse: i.e.mouse, down: i.e.down, ..Default::default() };
             let e = std::mem::replace(&mut i.e, keep);
             let recent = i.last.is_some_and(|t| t.elapsed() < Duration::from_millis(250));
-            (e, i.size.take(), i.dpi.take(), recent, i.close)
+            (e, i.size.take(), i.dpi.take(), recent, i.close, std::mem::take(&mut i.exposed))
         });
         if close {
             return None;
+        }
+        if exposed {
+            self.ui.g.expose();
         }
         if let Some(d) = dpi {
             self.ui.scale = d as f32 / 96.0;
@@ -386,7 +390,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             }
             WM_PAINT => {
                 let _ = ValidateRect(Some(h), None);
-                inbox(|_| {});
+                inbox(|i| i.exposed = true);
                 return LRESULT(0);
             }
             WM_ERASEBKGND => return LRESULT(1),

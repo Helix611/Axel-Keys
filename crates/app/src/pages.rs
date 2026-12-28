@@ -60,6 +60,8 @@ pub struct Pages {
     scroll: f32,
     height: f32,
     practice: String,
+    /// The practice line as last cut to the room: the text, the room and where the shown end begins.
+    fitted: (String, [u32; 3], usize),
     confirm: Option<Instant>,
     cache: Cache,
     autostart: bool,
@@ -175,6 +177,7 @@ impl Pages {
             scroll: 0.0,
             height: 0.0,
             practice: String::new(),
+            fitted: Default::default(),
             confirm: None,
             cache: Cache::default(),
             autostart: setup::autostart(),
@@ -668,12 +671,17 @@ impl Pages {
             ui.text(L::Ink, &format!("{note} {key}"), x, base - 1.0, 14.5, 450.0, 0.62);
         }
         // Keep the end of a long line in view.
-        let mut shown = self.practice.as_str();
-        while ui.width(shown, size, 450.0) > r.w - 60.0 {
-            let n = shown.chars().next().map_or(0, char::len_utf8);
-            shown = &shown[n..];
+        let room = [r.w - 60.0, ui.style(size, 450.0).px, ui.scale].map(f32::to_bits);
+        if self.fitted.0 != self.practice || self.fitted.1 != room {
+            let mut shown = self.practice.as_str();
+            let style = ui.style(size, 450.0);
+            while ui.t.layout(shown, style, |_, _| {}) / ui.scale > r.w - 60.0 {
+                let n = shown.chars().next().map_or(0, char::len_utf8);
+                shown = &shown[n..];
+            }
+            self.fitted = (self.practice.clone(), room, self.practice.len() - shown.len());
         }
-        let shown = shown.to_string();
+        let shown = self.practice[self.fitted.2..].to_string();
         let w = ui.text(L::Ink, &shown, x, base, size, 450.0, 1.0);
         if on {
             let blink = if ui.eco { 1.0 } else { ((ui.time * 4.2).sin() * 2.0 + 0.8).clamp(0.0, 1.0) };
@@ -1421,7 +1429,14 @@ fn programs(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
             0.0,
         );
     }
-    for (n, class) in &seen {
+    let names: Vec<String> = seen.iter().map(|s| s.0.clone()).collect();
+    let icons = crate::icons::of(&names);
+    ui.icon_strip(&icons);
+    for (i, (n, class)) in seen.iter().enumerate() {
+        k.icon = Some(match &icons[i] {
+            Some(_) if i < crate::ui::STRIP_MOST => Lead::Icon(i),
+            _ => Lead::Letter(pretty(n).chars().next().unwrap_or('?')),
+        });
         let about = match class {
             Class::Normal => tr("Обычная программа", "Ordinary program"),
             Class::Code => tr(
@@ -2062,16 +2077,28 @@ struct Card {
     w: f32,
     rows: u32,
     shift: f32,
+    /// An icon for the next row, and the room it takes on its left.
+    icon: Option<Lead>,
 }
+
+/// What stands before the name of a row: its cell in the strip of icons, or the first letter.
+#[derive(Clone, Copy)]
+enum Lead {
+    Icon(usize),
+    Letter(char),
+}
+const LEAD: f32 = 42.0;
 impl Card {
     fn new(ui: &mut Ui, c: &mut Col) -> Card {
         let (a, shift) = c.arrive();
         ui.alpha = a;
-        Card { x: c.x, top: c.y + shift, y: c.y + shift + 6.0, w: c.w, rows: 0, shift }
+        Card { x: c.x, top: c.y + shift, y: c.y + shift + 6.0, w: c.w, rows: 0, shift, icon: None }
     }
     /// Name and explanation on the left; returns the place for a control on the right.
     fn row(&mut self, ui: &mut Ui, name: &str, about: &str, control: f32) -> Rect {
-        let width = self.w - 36.0 - if control > 0.0 { control + 16.0 } else { 0.0 };
+        let lead = self.icon.take();
+        let inset = if lead.is_some() { LEAD } else { 0.0 };
+        let width = self.w - 36.0 - inset - if control > 0.0 { control + 16.0 } else { 0.0 };
         let y = self.y;
         let lines = if about.is_empty() { vec![] } else { ui.wrap(about, width, 12.8, 450.0) };
         // Larger letters take more room, and rows may be asked to be higher or lower.
@@ -2090,9 +2117,22 @@ impl Card {
         }
         self.rows += 1;
         let base = y + pad + if about.is_empty() { 31.0 + more * 7.0 } else { 26.0 + more * 5.0 };
-        ui.text(L::Ink, name, self.x + 18.0, base, 14.5, 560.0, 1.0);
+        ui.text(L::Ink, name, self.x + 18.0 + inset, base, 14.5, 560.0, 1.0);
         for (i, line) in lines.iter().enumerate() {
-            ui.text(L::Ink, line, self.x + 18.0, y + pad + 46.0 + more * 18.0 + i as f32 * step, 12.8, 450.0, 0.72);
+            ui.text(L::Ink, line, self.x + 18.0 + inset, y + pad + 46.0 + more * 18.0 + i as f32 * step, 12.8, 450.0, 0.72);
+        }
+        if let Some(lead) = lead {
+            let at = rect(self.x + 18.0, y + (h - 30.0) / 2.0, 30.0, 30.0);
+            match lead {
+                Lead::Icon(cell) => ui.icon_cell(L::Ink, at, cell),
+                Lead::Letter(c) => {
+                    let col = ui.ink(0.10);
+                    ui.fill(L::Ink, at, 9.0, col);
+                    let s = c.to_string();
+                    let (col, wide) = (ui.ink(0.85), ui.width(&s, 15.0, 600.0));
+                    ui.text_c(L::Ink, &s, at.x + (30.0 - wide) / 2.0, at.y + 20.5, 15.0, 600.0, col);
+                }
+            }
         }
         self.y += h;
         find::mark(name, rect(self.x + 18.0, y, self.w - 36.0, h));

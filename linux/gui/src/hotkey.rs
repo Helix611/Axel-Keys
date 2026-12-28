@@ -48,7 +48,7 @@ impl Refuse {
                 "Это сочетание отменяет исправление. Выберите другое",
                 "This combination undoes a correction. Choose another",
             ),
-            Refuse::System => tr("Это сочетание занято Windows. Выберите другое", "Windows keeps this one. Choose another"),
+            Refuse::System => tr("Это сочетание занято системой. Выберите другое", "The system keeps this one. Choose another"),
             Refuse::Twice => tr("Это сочетание уже занято другим действием", "This combination already does something else"),
         }
     }

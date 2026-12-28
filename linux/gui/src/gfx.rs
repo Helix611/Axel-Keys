@@ -47,6 +47,8 @@ impl Gfx {
         Self { atlas:vec![0;(ATLAS*ATLAS) as usize], dirty:true, animating:false, level:2, glyphs:FxHashMap::default(),pen:(1,1,0) }
     }
     pub fn set_eco(&mut self, _:bool) {}
+    /// Another scale: every letter is drawn anew at its new size.
+    pub fn reset(&mut self) { self.glyphs.clear(); self.atlas.fill(0); self.pen=(1,1,0); self.dirty=true; }
     pub fn level(&self) -> u8 { self.level }
     pub fn draw(&self, _: &Frame, _:f64, _:f32, _:[f32;2], _:f32, _:bool) -> bool { true }
     pub fn text(

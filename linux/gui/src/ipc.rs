@@ -6,13 +6,17 @@ mod settings;
 use easel::Easel;
 const W:usize=1080;
 const H:usize=740;
+/// The largest scale of a screen the shared picture has room for, the same in screen.py.
+const MAX_SCALE:f32=3.;
+const MAX_W:usize=3240;
+const MAX_H:usize=2220;
 /// The picture both processes see: the shell made the file and hands it over as an open number.
 fn shared_picture(fd:i32)->io::Result<&'static mut [u32]> {
     unsafe extern "C" {fn mmap(at:*mut u8,size:usize,prot:i32,flags:i32,fd:i32,from:i64)->*mut u8;}
     // Read and write, shared.
-    let p=unsafe {mmap(std::ptr::null_mut(),W*H*4,3,1,fd,0)};
+    let p=unsafe {mmap(std::ptr::null_mut(),MAX_W*MAX_H*4,3,1,fd,0)};
     if p as isize==-1 || p.is_null() {return Err(io::Error::last_os_error());}
-    Ok(unsafe {std::slice::from_raw_parts_mut(p.cast(),W*H)})
+    Ok(unsafe {std::slice::from_raw_parts_mut(p.cast(),MAX_W*MAX_H)})
 }
 const MAX_DRILL:usize=16<<20;
 fn invalid()->io::Error {io::Error::new(io::ErrorKind::InvalidData,"invalid UI packet")}
@@ -70,7 +74,32 @@ fn setup(s:Settings)->io::Result<()> {
     let shared=Shared { settings:s.into(),engine:engine.into(),me:Default::default(),live:Default::default(),stats:Default::default(),front:Default::default(),worker:std::sync::mpsc::channel().0 };
     SHARED.set(shared).map_err(|_|invalid())
 }
-fn response(ui:&mut Ui,painted:u32)->io::Result<()> {
+/// When the window wants its next frame: in so many milliseconds (0: at once, NEVER: nothing moves),
+/// and whether only the background has to be painted then, not the page built again.
+const NEVER:u32=u32::MAX;
+fn wake(moving:bool,busy:bool,still:bool,background:bool,focused:bool,due:Option<u32>)->(u32,bool) {
+    let (ms,only)=if moving || busy {(0,false)}
+        // A blinking cursor, the questions, an open search.
+        else if !still {(33,false)}
+        else if background {(if focused {90} else {200},true)}
+        else {(NEVER,false)};
+    match due {Some(at) if at<ms=>(at,false),_=>(ms,only)}
+}
+fn next(ui:&Ui,pages:&Pages,easel:Option<&Easel>)->(u32,bool) {
+    let s=read(&shared().settings);
+    let background=easel.is_some_and(|e|!s.eco && !s.graphics_mid && !window::lightened() && s.skin.back_speed>0.
+        && match s.background.as_str() {"builtin:flat"|"builtin:gradient"=>false,"own"=>!e.has_photo(),_=>true});
+    let due=pages.wake().map(|t|t.saturating_duration_since(Instant::now()).as_millis().min(60000) as u32);
+    wake(ui.moving,pages.busy(),pages.still(),background,window::FOCUSED.load(Relaxed),due)
+}
+/// What follows every answer's first numbers: the next frame, the pointer and the picture's size.
+fn pace(w:&mut impl Write,ui:&Ui,pages:&Pages,easel:Option<&Easel>)->io::Result<()> {
+    let (ms,only)=next(ui,pages,easel);
+    let (width,height)=easel.map_or((W,H),|e|e.shown);
+    for v in [ms,only as u32,ui.hand as u32,width as u32,height as u32] {w.write_all(&v.to_le_bytes())?;}
+    Ok(())
+}
+fn response(ui:&mut Ui,pages:&Pages,easel:Option<&Easel>,painted:u32)->io::Result<()> {
     let f=&ui.last.quads;
     if f.is_empty() || f.len()>30000 {return Err(invalid());}
     let mut w=io::BufWriter::with_capacity(131072,io::stdout().lock());
@@ -79,9 +108,11 @@ fn response(ui:&mut Ui,painted:u32)->io::Result<()> {
     w.write_all(&(ui.silk as f32).to_le_bytes())?;
     w.write_all(&ui.light.to_le_bytes())?;
     w.write_all(&painted.to_le_bytes())?;
+    pace(&mut w,ui,pages,easel)?;
     settings::send(&mut w,&read(&shared().settings))?;
     put(&mut w,&settings::look(&read(&shared().settings)))?;
     put(&mut w,&store::take_drill())?;
+    put(&mut w,&settings::custom(&read(&shared().settings)))?;
     w.write_all(bytemuck::cast_slice(f))?;
     if ui.g.dirty {w.write_all(&ui.g.atlas)?;ui.g.dirty=false;}
     w.flush()
@@ -106,7 +137,7 @@ pub fn run()->io::Result<()> {
     let mut ui=Ui::new(gfx::Gfx::new(),1.,theme(&cfg),cfg.eco);
     setup(cfg)?;
     let mut pages=Pages::new(Page::Home);
-    let mut last=Instant::now(); let mut held=false;
+    let mut last=Instant::now(); let mut held=false;let mut mouse=[0.;2];
     while let Some([x,y,button,scroll,k])=request()? {
         match k {
             -1000 | -1003=>{
@@ -120,14 +151,29 @@ pub fn run()->io::Result<()> {
             -1002=>{let mut s=write(&shared().settings); s.paused=!s.paused;}
             -1004=>{
                 window::FOCUSED.store(button!=0,Relaxed);
-                window::LARGE.store(x!=0,Relaxed);
-                window::LIGHTENED.store(y!=0,Relaxed);continue;
+                window::LARGE.store(x!=0,Relaxed);continue;
             }
             -1007=>{
                 let mut r=io::stdin().lock();
                 let (w,h)=(size(&mut r,4096)?,size(&mut r,4096)?);
                 let data=bytes(&mut r,2048*2048*4)?;
                 if let Some(e)=&mut easel {e.photo(w,h,data);}
+                continue;
+            }
+            -1010=>{host::read(&bytes(&mut io::stdin().lock(),1<<16)?);continue;}
+            -1011=>{
+                // Pixels to a point: the screen's scale times how large the window is.
+                ui.scale=(x as f32/1000.).clamp(0.5,MAX_SCALE);ui.g.reset();
+                if let Some(e)=&mut easel {e.resize(ui.scale);}
+                continue;
+            }
+            // Only the background has moved on: the same page over it.
+            -1012=>{
+                let dt=last.elapsed().as_secs_f32();last=Instant::now();
+                ui.again(dt);
+                let painted=match &mut easel {Some(e)=>{let s=read(&shared().settings).clone();e.draw(&mut ui,&s,mouse)}None=>0};
+                let mut w=io::BufWriter::new(io::stdout().lock());
+                w.write_all(&painted.to_le_bytes())?;pace(&mut w,&ui,&pages,easel.as_ref())?;w.flush()?;
                 continue;
             }
             -1008=>{viewfile::read(&bytes(&mut io::stdin().lock(),views::FILE_MOST as usize)?);continue;}
@@ -157,15 +203,44 @@ pub fn run()->io::Result<()> {
         let act=pages.show(&mut ui);
         match act { window::Act::Minimize=>action(8),window::Act::Close=>action(9),_=>{} }
         ui.end();
+        mouse=[x as f32,y as f32];
         let painted=match &mut easel {
-            Some(e)=>{let s=read(&shared().settings).clone();e.draw(&mut ui,&s,[x as f32,y as f32])}
+            Some(e)=>{let s=read(&shared().settings).clone();e.draw(&mut ui,&s,mouse)}
             None=>0,
         };
         if let Some((name,text))=lock(&viewfile::OUT).take() {
             let mut w=io::stdout().lock();
             w.write_all(&0xfffffffdu32.to_le_bytes())?;put(&mut w,name.as_bytes())?;put(&mut w,&text)?;w.flush()?;
         }
-        response(&mut ui,painted)?;
+        response(&mut ui,&pages,easel.as_ref(),painted)?;
     }
     Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn frames_only_when_wanted() {
+        // Movement runs at the screen's rate; a resting window asks for nothing.
+        assert_eq!(wake(true,false,true,true,true,None),(0,false));
+        assert_eq!(wake(false,true,true,false,true,None),(0,false));
+        assert_eq!(wake(false,false,false,true,true,None),(33,false));
+        assert_eq!(wake(false,false,true,true,true,None),(90,true));
+        assert_eq!(wake(false,false,true,true,false,None),(200,true));
+        assert_eq!(wake(false,false,true,false,true,None),(NEVER,false));
+        assert_eq!(wake(false,false,true,true,true,Some(10)),(10,false));
+        assert_eq!(wake(false,false,true,true,true,Some(5000)),(90,true));
+    }
+    /// Ctrl+Backspace comes as 127 and reaches the fields and the typing test.
+    #[test]
+    fn delete_a_word() {
+        let mut e=Events::default();key(&mut e,127);
+        assert_eq!(e.chars,['\u{7f}']);
+    }
+    #[test]
+    fn picture_sizes() {
+        assert_eq!(easel::pixels(1.),(1080,740));
+        assert_eq!(easel::pixels(1.5),(1620,1110));
+        assert_eq!(easel::pixels(MAX_SCALE),(MAX_W,MAX_H));
+    }
 }

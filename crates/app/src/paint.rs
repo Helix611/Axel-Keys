@@ -624,10 +624,11 @@ impl Lens<'_> {
                     self.glass(q, sx, sy, ty, y * self.w + x)
                 } else if kind == 3.0 {
                     let (iw, ih, px) = self.image;
-                    let (u, v) = (((sx - rx) / rw * *iw as f32) as usize, ((sy - ry) / rh * *ih as f32) as usize);
+                    let (u, v) = ((((sx - rx) / rw * q.b[0] + q.b[2]) * *iw as f32) as usize, (((sy - ry) / rh * q.b[1] + q.b[3]) * *ih as f32) as usize);
                     let Some(&p) = px.get(v * iw + u.min(iw.saturating_sub(1))) else { continue };
                     let d = side(sx - rx - hx, sy - ry - hy, hx, hy, q.a[0]).0;
-                    (unpack(p), q.color[3] * (0.5 - d).clamp(0.0, 1.0))
+                    let own = if q.color2[0] > 0.5 { (p >> 24) as f32 / 255.0 } else { 1.0 };
+                    (unpack(p), q.color[3] * own * (0.5 - d).clamp(0.0, 1.0))
                 } else {
                     let d = side(sx - rx - hx, sy - ry - hy, hx, hy, q.a[0]).0;
                     let mut cov = (0.5 - d).clamp(0.0, 1.0);

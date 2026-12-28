@@ -117,7 +117,8 @@ impl View {
 
     /// The window looks like this now.
     pub fn is_on(&self, s: &Settings) -> bool {
-        *self == View { name: self.name.clone(), ..View::of(s, "") }
+        // Compared as they are written down: a kept look has its numbers rounded, the settings do not.
+        self.to_value() == View { name: self.name.clone(), ..View::of(s, "") }.to_value()
     }
 
     pub fn to_value(&self) -> Value {
@@ -225,6 +226,16 @@ mod tests {
 
     fn there_and_back(s: &Settings) -> Settings {
         serde_json::from_str(&serde_json::to_string(s).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_kept_look_is_still_on_after_a_restart() {
+        let mut s = Settings::default();
+        (s.bg_dim, s.bg_blur) = (0.473_126_9, 0.312_345_6);
+        let v = View::of(&s, "Вечер");
+        assert!(keep(&mut s.views, v));
+        let back = there_and_back(&s);
+        assert!(back.views[0].is_on(&back) && back.views[0].is_on(&s));
     }
 
     #[test]

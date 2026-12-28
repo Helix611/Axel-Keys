@@ -7,6 +7,7 @@ mod backdrop;
 mod card;
 mod fx;
 mod gfx;
+mod host;
 mod hotkey;
 mod ipc;
 mod keysound;

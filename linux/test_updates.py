@@ -77,6 +77,45 @@ def refused(why):
     print('refused:', why)
 
 
+def packages():
+    """What package.sh declares, and its AppArmor steps run in a folder of their own."""
+    script = Path(__file__).with_name('package.sh').read_text('utf-8')
+    line = lambda start: [x for x in script.splitlines() if x.startswith(start)]
+    deb, rpm = line('Depends: ')[0], line('Requires: ')[0]
+    for name in ('ibus-gtk3', 'ibus-gtk4'):
+        assert name in deb and name in rpm, name
+    assert all(x in line('Recommends: ')[1] for x in ('gstreamer1-plugins-base', 'gstreamer1-plugins-good'))
+    assert line('depend = gst-plugins-base') and line('depend = gst-plugins-good')
+    assert 'conffiles' not in script and '$root/deb/etc' not in script
+    with tarfile.open(fileobj=io.BytesIO(whole)) as a:
+        assert a.getmember('AxelKeys/launch.py').mode & 0o111
+    fake = tmp / 'root'
+    for d in ('etc/apparmor.d/abi', 'opt/axel-keys', 'usr/bin'):
+        (fake / d).mkdir(parents=True)
+    (fake / 'usr/bin/bwrap').write_bytes(b'bwrap')
+
+    def step(name, arg):
+        body = script.split(f'cat > "$root/deb/DEBIAN/{name}" <<\'EOF\'\n')[1].split('\nEOF\n')[0]
+        for path in ('/etc/apparmor.d', '/usr/bin/bwrap', '/sys/kernel/security/apparmor'):
+            body = body.replace(path, str(fake) + path)
+        body = body.replace(' /opt/axel-keys/bwrap\n', f' {fake}/opt/axel-keys/bwrap\n')
+        subprocess.run(['sh', '-s', arg], input=body.encode(), check=True)
+
+    profile = fake / 'etc/apparmor.d/axel-keys'
+    profile.write_text('left by 1.9.2')
+    step('postinst', 'configure')
+    assert not profile.exists(), 'AppArmor 3 gets no profile'
+    (fake / 'etc/apparmor.d/abi/4.0').write_text('')
+    step('postinst', 'configure')
+    assert 'userns,' in profile.read_text() and (fake / 'opt/axel-keys/bwrap').read_bytes() == b'bwrap'
+    step('prerm', 'upgrade')
+    assert profile.exists()
+    step('prerm', 'remove')
+    assert not profile.exists() and not (fake / 'opt/axel-keys/bwrap').exists()
+    print('packages: dependencies and the AppArmor profile')
+
+
+packages()
 good = archive('1.9.1')
 bad = archive('1.9.9')
 offer('1.9.9', bad, signature='11' * 64); refused('a wrong signature')
@@ -103,12 +142,32 @@ assert (new / 'desktop.py').is_file() and os.access(new / 'axel-linux', os.X_OK)
 print('installed:', u.read(u.HOME / 'current'))
 assert launch.pick() == new and u.read(u.HOME / 'trying') == '1.9.1'
 u.VERSION = '1.9.1'; u.started(); u.VERSION = '1.9.0'
-assert launch.pick() == new and not (u.HOME / 'trying').exists()
+assert launch.pick() == new and not (u.HOME / 'trying').exists() and u.read(u.HOME / 'works') == '1.9.1'
 print('started and trusted')
 offer('1.9.2', archive('1.9.2'))
-assert u.update() == '1.9.2' and launch.pick() == u.folder('1.9.2') and not new.exists()
-# It never said that it works: the next start goes back and the version is not taken again.
-assert launch.pick() == u.BASE and u.read(u.HOME / 'bad') == '1.9.2' and u.update() == ''
+assert u.update() == '1.9.2' and launch.pick() == u.folder('1.9.2') and new.exists()
+# It never said that it works: the next start goes back to the last update that did, not to the
+# installed version, and the bad one is not taken again.
+assert launch.pick() == new and u.read(u.HOME / 'bad') == '1.9.2' and u.update() == ''
+assert launch.pick() == new and new.exists()
 print('went back from a version that did not start')
+# The next good one is taken as usual, and the folders nobody needs are gone.
+offer('1.9.3', archive('1.9.3'))
+assert u.update() == '1.9.3' and launch.pick() == u.folder('1.9.3') and new.exists()
+u.VERSION = '1.9.3'; u.started()
+offer('1.9.4', archive('1.9.4'))
+assert u.update() == '1.9.4' and not new.exists() and not u.folder('1.9.2').exists() and u.folder('1.9.3').exists()
+u.VERSION = '1.9.0'
+# The installed package is newer than everything downloaded: the package wins.
+launch.VERSION = '1.9.5'
+assert launch.pick() == u.BASE
+launch.VERSION = '1.9.0'
+# The data folder behind a link: the version that runs is not removed with the old ones.
+(tmp / 'link').symlink_to(u.HOME, target_is_directory=True)
+real_home, real_base, u.HOME, u.BASE = u.HOME, u.BASE, tmp / 'link', u.folder('1.9.4').resolve()
+offer('1.9.6', archive('1.9.6'))
+assert u.update() == '1.9.6' and u.BASE.is_dir() and u.folder('1.9.3').is_dir()
+u.HOME, u.BASE = real_home, real_base
+print('old versions removed, the needed ones kept')
 print('Updates OK')
 subprocess.run(['rm', '-r', '--', str(tmp)])

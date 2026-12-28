@@ -32,13 +32,9 @@ const fn row(page: Page, fold: &'static str, name: Pair, words: &'static str) ->
 }
 
 const MODE: Pair = ("Режим теста", "Test mode");
-const EFFECT: Pair = ("Когда слово исправлено", "When a word is fixed");
 const BACK: Pair = ("Фон", "Background");
 const PICTURE: Pair = ("Картинка", "Picture");
 
-const fn look(name: Pair, label: Pair, words: &'static str) -> Entry {
-    entry(Page::Design, "look", name, label, EFFECT, words)
-}
 const fn pane(name: Pair, words: &'static str) -> Entry {
     entry(Page::Design, "glass", name, name, ("Настройка стекла", "Setting up the glass"), words)
 }
@@ -85,6 +81,7 @@ pub const ALL: &[Entry] = &[
     row(Dsn, "shape", ("Отступы между карточками", "Space between the cards"), "расстояние, плотнее, компактно, spacing, gaps, compact"),
     row(Dsn, "shape", ("Высота строк", "Height of the rows"), "плотность строк, компактный список, row height, density of rows"),
     row(Dsn, "shape", ("Размер текста", "Size of the text"), "мелкий шрифт, крупный шрифт, увеличить буквы, размер шрифта, font size, larger text"),
+    row(Dsn, "shape", ("Размер интерфейса", "Size of the interface"), "масштаб, окно больше, окно меньше, увеличить окно, уменьшить окно, hidpi, scale, zoom, window size"),
     row(Dsn, "back", ("Яркость фона", "Brightness of the background"), "темнее фон, светлее фон, background brightness"),
     entry(Dsn, "back", ("Мягкость шёлка", "Softness of the silk"), ("Мягкость шёлка", "Softness of the silk"), BACK, "размыть шелк, размытие фона, blur background"),
     entry(Dsn, "back", ("Скорость фона", "Speed of the background"), ("Скорость фона", "Speed of the background"), BACK, "остановить фон, фон движется, медленнее фон, background speed, stop background"),
@@ -105,29 +102,20 @@ pub const ALL: &[Entry] = &[
     entry(Dsn, "back", ("Размытие картинки", "Blur of the picture"), ("Размытие", "Blur"), PICTURE, "размыть фон, blur"),
     row(Dsn, "power", ("Графика", "Graphics"), "стекло, liquid glass, тормозит окно, лагает, слабая видеокарта, качество графики, graphics, gpu, video card, lag"),
     entry(Dsn, "power", ("Облегчать графику самой", "Lighten graphics by itself"), ("Сама облегчать графику", "Lighten graphics by itself"), ("Графика", "Graphics"), "слабый компьютер, тормозит окно, лагает, без видеокарты, стекло, liquid glass, weak computer, lag, light graphics"),
-    // The correction effect.
-    entry(Dsn, "look", ("Анимация исправления", "Correction effect"), EFFECT, NONE, "эффект, убрать анимацию, выключить анимацию, сияние, росчерк, акварель, эхо, мигает, мигание, отвлекает, animation, effect, flash, aurora"),
-    look(("Цвет анимации", "Colour of the effect"), ("Цвет", "Colour"), "цвет эффекта, цвет сияния, цвет подсветки слова, effect color"),
-    look(("Свой цвет анимации", "Own colour of the effect"), ("Свой цвет", "Own colour"), "любой цвет эффекта, custom effect color"),
-    look(("Насыщенность анимации", "Saturation of the effect"), ("Насыщенность", "Saturation"), "бледный эффект, сочный, saturation"),
-    look(("Перелив анимации", "Colour change of the effect"), ("Перелив", "Colour change"), "радуга, переход цветов, gradient of effect"),
-    look(("Скорость анимации", "Speed of the effect"), ("Скорость", "Speed"), "быстрее анимация, медленнее эффект, animation speed"),
-    look(("Размер анимации", "Size of the effect"), ("Размер", "Size"), "больше эффект, меньше эффект, effect size"),
-    look(("Яркость анимации", "Brightness of the effect"), ("Яркость", "Brightness"), "слишком ярко, тусклее, effect brightness"),
-    look(("Свечение букв", "Glow of the letters"), ("Свечение букв", "Glow of the letters"), "буквы светятся, glow"),
-    look(("Длительность следа анимации", "How long the effect stays"), ("Длительность следа", "Trail"), "как долго горит, остается, сохнет, расходится, дольше эффект, duration"),
-    look(("Густота анимации", "Density of the effect"), ("Густота следа", "Density"), "частота перелива, толщина пера, густота краски, сколько линий, thickness"),
-    look(("Вернуть обычный вид анимации", "Usual look of the effect"), ("Вернуть как было", "Back to the usual"), "сбросить эффект, как было, по умолчанию, reset effect, default"),
     // Programs.
-    entry(Prg, "", ("Игры", "Games"), ("Игры", "Games"), NONE, "в игре, чат игры, майнкрафт, minecraft, дота, кс, cs2, звук в игре, выключить в играх, не работает в игре, games, chat, sound in games"),
+    entry(Prg, "", ("Игры", "Games"), ("Игры и пароли", "Games and passwords"), NONE, "в игре, чат игры, майнкрафт, minecraft, дота, кс, cs2, звук в игре, выключить в играх, не работает в игре, games, chat, sound in games"),
     entry(Prg, "", ("Подсказки и эффекты поверх игр", "Suggestions and effects over games"), ("Подсказки и эффекты поверх игр", "Suggestions and effects over games"), ("Программы", "Programs"), "анимация в игре, фпс, fps, просадка фпс, оверлей, поверх игры, overlay"),
     row(Keys, "", ("КАПС по сочетанию", "Capitals by combination"), "капс, капслок, заглавными, большими буквами, в верхний регистр, регистр, caps, capitals, uppercase"),
     row(Keys, "", ("Раскладка одной клавишей", "Layout by one key"), "переключать язык, сменить раскладку, ctrl, контрол, переключение клавишей, switch layout, language key"),
     row(Page::Home, "", ("Поделиться", "Share"), "карточка, сколько исправлено, статистика, картинка, share, stats, picture"),
-    entry(Prg, "", ("Программы и игры", "Programs and games"), ("Игры", "Games"), NONE, "отключить в игре, выключить в играх, не работать в программе, исключения, список программ, только звук в игре, дота, кс, cs2, телеграм, telegram, редактор кода, терминал, приложения, apps, games, exclude, disable in game"),
+    entry(Prg, "", ("Программы и игры", "Programs and games"), ("Программы", "Programs"), ("Игры и пароли", "Games and passwords"), "отключить в игре, выключить в играх, не работать в программе, исключения, список программ, только звук в игре, дота, кс, cs2, телеграм, telegram, редактор кода, терминал, приложения, apps, games, exclude, disable in game"),
     entry(Prg, "", ("Работать на полном экране", "Work in full screen"), ("Работать на полном экране", "Work in full screen"), ("Программы", "Programs"), "весь экран, фулскрин, не работает в полном экране, fullscreen"),
+    entry(Prg, "", ("Автозапуск", "Start at login"), ("Программы", "Programs"), NONE, "автозагрузка, запускать при входе, запуск вместе с системой, autostart, startup, boot"),
+    entry(Page::Home, "", ("Включить ввод", "Turn input on"), ("Исправлять в других программах", "Correct in other programs"), NONE, "выключить ввод, ibus, работа в браузере, работа в других окнах, enable input, system wide"),
     // About.
-    entry(Set, "about", ("Версия программы", "App version"), ("Версия программы", "App version"), NONE, "обновить программу, новая версия, какая версия, update, upgrade, version"),
+    entry(Set, "about", ("Версия программы", "App version"), ("Версия программы", "App version"), NONE, "какая версия, номер версии, version"),
+    row(Set, "about", ("Обновления", "Updates"), "обновить программу, новая версия, проверить обновления, update, upgrade"),
+    row(Set, "about", ("Выйти из программы", "Quit the program"), "закрыть программу, выход, остановить, quit, exit, close"),
     row(Set, "about", ("Настроить под себя", "Set it up for me"), "первые вопросы, мастер настройки, настроить заново, пройти опрос, setup wizard, questions"),
     row(Set, "about", ("Память сейчас", "Memory in use"), "сколько занимает памяти, оперативка, озу, ram, memory"),
     row(Set, "about", ("Что программа не делает", "What the program does not do"), "приватность, следит, отправляет текст, интернет, пароли, безопасность, кейлоггер, privacy, security, keylogger, internet"),
@@ -175,6 +163,7 @@ pub const ALL: &[Entry] = &[
     entry(Snd, "", ("Живость звука", "Liveliness of the sound"), ("Живость", "Liveliness"), NONE, "нажатия звучат одинаково, разнообразие звука, variation"),
     row(Snd, "", ("Пробел и Enter звучат ниже", "Space and Enter sound lower"), "звук пробела, большие клавиши, space sound"),
     row(Snd, "", ("Набор звуков клавиш", "Key sound set"), "другой звук клавиш, выбрать звук, механическая клавиатура, свитчи, sound pack, mechanical"),
+    row(Snd, "", ("Свой звук", "Your own sound"), "свой wav, загрузить звук, свой файл, own sound, custom sound, wav file"),
     // ----- typing test -----
     drill(("Режим тренировки", "Training mode"), MODE, "скорость печати, проверить скорость, на время, на слова, тексты, пословицы, дзен, свой текст, против автора, без ошибок, слабые буквы, дождь игра, zen, rain game, mode"),
     drill(("Длина теста", "Test length"), ("Длина теста", "Test length"), "сколько секунд, сколько слов, время теста, 15 30 60 120, seconds, duration"),
@@ -677,7 +666,7 @@ mod tests {
         top("запят", &["Запятые"]);
         top("запятых", &["Запятые"]);
         top("громкасть", &["Громкость"]);
-        top("обнвоить", &["Версия программы"]);
+        top("обнвоить", &["Обновления"]);
         // «запятые» and «звук» typed with the English layout, "theme" with the Russian one.
         top("pfgznst", &["Запятые"]);
         top("pder rkfdbi", &["Звук клавиш"]);
@@ -726,7 +715,9 @@ mod tests {
         let code = [include_str!("pages.rs"), include_str!("train.rs"), include_str!("words.rs"), include_str!("design.rs")].concat();
         for e in ALL {
             for label in [e.row.0, e.row.1, e.or.0, e.or.1].into_iter().filter(|l| !l.is_empty()) {
-                assert!(code.contains(&format!("\"{label}")), "{}: no label {label}", e.name.0);
+                // The whole label: a mark is put only on a row whose name is exactly this one, or
+                // goes on after a colon or two spaces.
+                assert!([format!("\"{label}\""), format!("\"{label}:"), format!("\"{label}  ")].iter().any(|l| code.contains(l)), "{}: no label {label}", e.name.0);
             }
             assert!(e.fold.is_empty() || code.contains(&format!("\"{}\", '", e.fold)), "{}: no section {}", e.name.0, e.fold);
         }

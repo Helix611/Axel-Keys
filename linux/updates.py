@@ -187,13 +187,20 @@ def update():
         write(HOME / 'current', version)
     finally:
         shutil.rmtree(work, ignore_errors=True)
+    # The one that runs and the last one that worked stay: the start goes back to it.
+    keep = {p.resolve() for p in (folder(version), BASE, folder(read(HOME / 'works')))}
     for old in HOME.glob('app-*'):
-        if numbers(old.name[4:]) and old not in (folder(version), BASE):
+        if numbers(old.name[4:]) and old.resolve() not in keep:
             shutil.rmtree(old, ignore_errors=True)
     return version
 
 
 def started():
-    """This version works: launch.py need not doubt it any more."""
+    """This version works: launch.py need not doubt it any more and returns to it when a later one fails."""
     if read(HOME / 'trying') == VERSION:
         (HOME / 'trying').unlink(missing_ok=True)
+    if (folder(VERSION) / 'desktop.py').is_file():
+        try:
+            write(HOME / 'works', VERSION)
+        except OSError:
+            pass

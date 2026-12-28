@@ -9,6 +9,7 @@ mod card;
 mod fx;
 mod gfx;
 mod hotkey;
+mod icons;
 mod input;
 mod keysound;
 mod model;

@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """GTK frontend for Axel Keys on Linux."""
 import os, sys, time, signal, struct, resource, fcntl
-import json,tempfile,threading
+import json,tempfile,threading,shutil,subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import gi
@@ -12,7 +12,7 @@ import cairo
 BASE=Path(__file__).resolve().parent
 sys.path.insert(0,str(BASE))
 from app_rules import Rules
-from screen import Screen,CONFIG
+from screen import Screen,CONFIG,W,H,MAX_W
 from bridge import Session, Channel, Axel, NAME, WORD, CONTEXT, display, shortcut
 from sounds import Sounds
 import learning
@@ -29,8 +29,66 @@ VK={
     'Delete':46,'Home':36,'End':35,'Left':37,'Up':38,'Right':39,'Down':40,
     'Page_Up':33,'Page_Down':34,'Insert':45,'space':32,
     'Shift_L':16,'Shift_R':16,'Control_L':17,'Control_R':17,
-    'Alt_L':18,'Alt_R':18,'Super_L':91,'Super_R':92,
+    'Alt_L':18,'Alt_R':18,'Super_L':91,'Super_R':92,'ISO_Level3_Shift':18,
 }
+# Codes of what is pressed in the window, see gui/src/host.rs.
+TOGGLE,OWN_CHOOSE,OWN_REMOVE,UPDATE,QUIT,ENABLE=30,31,32,33,34,35
+# The keys that take a suggestion, as the window names them: Tab, the right arrow, the right Alt.
+ACCEPT=((9,'Tab'),(-39,'→'),(-18,'Alt R'))
+# How soon to try again after a failed connection, seconds.
+RETRY=(2,5,15,30)
+
+def language(choice=0,env=os.environ):
+    """'ru' or 'en': the person's choice in the window, else the language of the system."""
+    if choice in (1,2):return 'ru' if choice==1 else 'en'
+    lang=next((env[k] for k in ('LC_ALL','LC_MESSAGES','LANG') if env.get(k)),'ru')
+    return 'en' if lang.lower().startswith('en') else 'ru'
+
+def saved_language():
+    try:return language(int(json.loads(CONFIG.read_text())['scalars'][840:842],16))
+    except (OSError,ValueError,KeyError,TypeError):return language()
+
+def input_hint(env,wayland,kwinrc=''):
+    """What keeps some programs away from IBus, as (ru, en), or None."""
+    if wayland:
+        if 'KDE' not in env.get('XDG_CURRENT_DESKTOP','').upper():return None
+        chosen=[line for line in kwinrc.splitlines() if line.startswith('InputMethod')]
+        if any('ibus' in line.lower() for line in chosen):return None
+        return ('KDE не отдаёт набор в IBus. Откройте «Параметры системы → Клавиатура → Виртуальная клавиатура», выберите IBus Wayland и войдите в систему заново.',
+                'KDE does not hand typing to IBus. Open System Settings → Keyboard → Virtual Keyboard, choose IBus Wayland and log in again.')
+    qt=env.get('QT_IM_MODULE','')=='ibus' or 'ibus' in env.get('QT_IM_MODULES','').split(';')
+    if qt and '@im=ibus' in env.get('XMODIFIERS',''):return None
+    lines='export GTK_IM_MODULE=ibus\nexport QT_IM_MODULE=ibus\nexport XMODIFIERS=@im=ibus'
+    return ('Часть программ (Telegram, приложения Qt и KDE, старые программы X11) не подключается к IBus. Добавьте в файл ~/.xprofile три строки и войдите в систему заново:\n'+lines,
+            'Some programs (Telegram, Qt and KDE applications, old X11 programs) do not connect to IBus. Add three lines to ~/.xprofile and log in again:\n'+lines)
+
+def diagnose(run=subprocess.run,which=shutil.which,kernel=Path('/proc/sys'),own=Path('/opt/axel-keys/bwrap')):
+    """Why the sandbox of the engine does not start, as (ru, en) with what to do; None if it does."""
+    bwrap=str(own) if own.is_file() else which('bwrap')
+    if not bwrap:
+        commands='sudo apt install bubblewrap  ·  sudo dnf install bubblewrap  ·  sudo pacman -S bubblewrap'
+        return ('Не установлен bubblewrap, песочница, в которой работает Axel Keys. Установите его:\n'+commands,
+                'bubblewrap, the sandbox Axel Keys runs in, is not installed. Install it:\n'+commands)
+    try:
+        trial=run([bwrap,'--unshare-all','--unshare-user','--ro-bind','/','/','--','/bin/true'],
+                  stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=10)
+    except (OSError,subprocess.SubprocessError) as exc:
+        return (f'bubblewrap не запускается: {exc}',f'bubblewrap does not start: {exc}')
+    if not trial.returncode:return None
+    def value(name):
+        try:return (kernel/name).read_text().strip()
+        except OSError:return ''
+    if value('kernel/apparmor_restrict_unprivileged_userns')=='1':
+        return ('AppArmor не даёт запустить песочницу. Установите Axel Keys пакетом .deb: в нём есть нужное разрешение.\nsudo apt install ./AxelKeys-linux-amd64.deb',
+                'AppArmor does not let the sandbox start. Install Axel Keys from the .deb package: it brings the permission needed.\nsudo apt install ./AxelKeys-linux-amd64.deb')
+    for name,wrong,command in (('kernel/unprivileged_userns_clone','0','sudo sysctl -w kernel.unprivileged_userns_clone=1'),
+                               ('user/max_user_namespaces','0','sudo sysctl -w user.max_user_namespaces=15000')):
+        if value(name)==wrong:
+            return ('В системе выключены пространства имён пользователей, без них песочница не работает. Включите:\n'+command,
+                    'User namespaces are switched off, and the sandbox needs them. Switch them on:\n'+command)
+    said=trial.stderr.decode('utf-8','replace').strip().splitlines()
+    said=said[0][:200] if said else str(trial.returncode)
+    return ('Система не даёт запустить песочницу bubblewrap: '+said,'The system does not let the bubblewrap sandbox start: '+said)
 
 class AxelWindow(Gtk.Window):
     def __init__(self,path=CONFIG,silent=False):
@@ -45,24 +103,14 @@ class AxelWindow(Gtk.Window):
             self.set_position(Gtk.WindowPosition.CENTER)
         monitor=screen.get_primary_monitor() or screen.get_monitor(0)
         area=monitor.get_workarea() if monitor else None
-        self.set_default_size(min(1080,max(680,area.width-24)) if area else 1080,
-                              min(786,max(510,area.height-24)) if area else 786)
-        box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL);self.add(box)
+        self.workarea=(area.width,area.height) if area else None
         self.area=Gtk.DrawingArea()
         self.area.set_can_focus(True)
         self.area.set_size_request(650,445)
         self.area.add_events(Gdk.EventMask.POINTER_MOTION_MASK|Gdk.EventMask.SCROLL_MASK|
                         Gdk.EventMask.SMOOTH_SCROLL_MASK|Gdk.EventMask.BUTTON_PRESS_MASK|
-                        Gdk.EventMask.BUTTON_RELEASE_MASK)
-        box.pack_start(self.area,True,True,0)
-        bar=Gtk.Box(spacing=10,margin=5);box.pack_end(bar,False,False,0)
-        self.status=Gtk.Label(xalign=0);bar.pack_start(self.status,True,True,8)
-        self.status.set_max_width_chars(60);self.status.set_ellipsize(3)
-        rules=Gtk.Button(label='Приложения');rules.connect('clicked',lambda _:self.action(2));bar.add(rules)
-        wav=Gtk.Button(label='Свой WAV');wav.connect('clicked',self.sound_dialog);bar.add(wav)
-        self.teach=Gtk.Button(label='Обучить подсказки');self.teach.connect('clicked',self.teaching);bar.add(self.teach)
-        info=self.info_button=Gtk.Button(label='О версии Linux');info.connect('clicked',self.info);bar.add(info)
-        self.toggle=Gtk.Button(label='Включить ввод Linux');bar.add(self.toggle)
+                        Gdk.EventMask.BUTTON_RELEASE_MASK|Gdk.EventMask.LEAVE_NOTIFY_MASK)
+        self.add(self.area)
         self.local_only=('Wayland' in type(self.get_display()).__name__ or
                          os.environ.get('XDG_SESSION_TYPE','').lower()=='wayland' or
                          bool(os.environ.get('WAYLAND_DISPLAY')))
@@ -72,10 +120,10 @@ class AxelWindow(Gtk.Window):
                 from wayland import Desk
                 self.desk=Desk();self.local_only=False
             except Exception as error:print('Axel Keys: Wayland:',type(error).__name__,file=sys.stderr)
-        if self.local_only:
-            self.toggle.set_sensitive(False);self.toggle.set_label('Ввод: только X11')
-            self.toggle.set_tooltip_text('Для Wayland нужны служба специальных возможностей (at-spi2) и её модуль для Python.')
-        self.toggle.connect('clicked',self.switch)
+        # Not on screen: the switch of the window is drawn by the window itself. This is its
+        # state for the tray and the tests.
+        self.toggle=Gtk.Button();self.toggle.set_sensitive(not self.local_only)
+        self.toggle.connect('clicked',self.user_toggle)
         self.area.connect('draw',self.draw)
         self.area.connect('motion-notify-event',self.motion)
         self.area.connect('button-press-event',self.button)
@@ -83,28 +131,45 @@ class AxelWindow(Gtk.Window):
         self.area.connect('scroll-event',self.scroll)
         self.area.connect('key-press-event',self.key)
         self.area.connect('key-release-event',self.release_key)
+        self.area.connect('leave-notify-event',self.leave)
         self.connect('delete-event',self.close)
         self.connect('key-press-event',self.window_key)
         self.connect('notify::is-active',self.focus_changed)
         self.x=self.y=0;self.held=0;self.surface=None;self.dead=False
         self.session=None;self.busy=False;self.demo=False;self.text='';self.scale=1
         self.composer=None;self.last_retry=0;self.lost=0
+        # Why input is not connected (ru, en), when to try again, and whether the person has
+        # chosen another input method for now.
+        self.reason=None;self.fails=0;self.retry_at=0;self.held_off=False;self.hint=None
+        self.note_text=None;self.note_seq=0;self.update_text=None;self.suggestion='';self.sent=None
+        self.own_name='';self.own_seq=0;self.learning=False;self.news='';self.looking=False;self.typed=0
+        self.pasting=False;self.sent_scale=1000;self.sent_at=(0,0);self.last_full=0;self.hand=False
+        self.backing=(.05,.05,.05);self.size_chosen=None
         self.tray=None
-        self.active=0;self.training=False;self.delta=0
-        self.frame_key=None;self.waiting_atlas=None;self.timer=0;self.next_tick=0
+        self.active=0;self.delta=0
+        self.frame_key=None;self.waiting_atlas=None;self.timer=0;self.next_tick=0;self.again=None
         self.clock_id=0;self.last_clock=0
         self.paint_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='AxelCairo')
         self.painting=False;self.pending_frame=None
         fg=self.get_style_context().get_color(Gtk.StateFlags.NORMAL)
         os.environ['AXEL_UI_THEME']='light' if fg.red+fg.green+fg.blue<1.5 else 'dark'
-        self.screen=Screen(path);self.renderer=None if self.screen.picture else renderer();self.lightened=False;self.photo=False;self.fresh=False
+        self.screen=Screen(path);self.renderer=None if self.screen.picture else renderer();self.photo=False;self.fresh=False
+        self.screen.paste=self.clipboard_text
         self.picture_path=path.with_name('background.bgra')
         if self.picture_path.is_file() and 8<self.picture_path.stat().st_size<=8+2048*2048*4:
             blob=self.picture_path.read_bytes();w,h=struct.unpack_from('<II',blob)
             if 0<min(w,h) and max(w,h)<=2048 and len(blob)==8+w*h*4:
                 self.set_photo(w,h,blob[8:])
         self.audio=Sounds(silent);self.channel=None
-        self.layerfile=path.with_name('suggestions.layer');self.learning=False
+        # The person's own key sound, a copy next to the settings.
+        self.own_file=path.with_name('own.wav')
+        if self.own_file.is_file():
+            try:
+                self.audio.custom(str(self.own_file))
+                name=self.own_file.with_suffix('.txt')
+                self.own_name=(name.read_text('utf-8')[:60] if name.is_file() else '') or 'WAV'
+            except (OSError,ValueError):pass
+        self.layerfile=path.with_name('suggestions.layer')
         try:self.layer=learning.read(self.layerfile);self.layer_error=False
         except (OSError,ValueError):self.layer=None;self.layer_error=True
         self.use_layer(self.layer,False)
@@ -116,24 +181,28 @@ class AxelWindow(Gtk.Window):
                     and all(type(v)==int and 0<=v<=10000000 for v in values)):
                     self.stats[int(k)]=(values+[0])[:5];self.screen.counters(int(k),values)
         self.channel.count=self.count
+        self.memory=path.with_name('input.on')
+        self.apply_size()
         self.host_status()
         self.refresh(0,0,0,0,0)
-        if self.layer_error:self.status.set_text('Не удалось прочитать личные веса. Работает исходная модель.')
+        if self.layer_error:self.note('Не удалось прочитать личные веса. Работает исходная модель.',
+                                      'The personal weights could not be read. The base model is in use.')
+        self.label()
         self.schedule(30);GLib.timeout_add(1500,self.check)
-        self.news='';self.looking=False;self.again=None;self.typed=0
         GLib.timeout_add_seconds(20,self.steady);GLib.timeout_add_seconds(30,self.look)
         GLib.timeout_add_seconds(updates.EVERY,lambda:self.look() or True);GLib.timeout_add_seconds(60,self.renew)
         # Connected to the other programs when it was last closed: do so again.
-        self.memory=path.with_name('input.on')
-        if self.memory.exists() and not self.local_only:GLib.timeout_add(1200,lambda:not self.session and self.switch() and False)
+        if self.memory.exists() and not self.local_only:
+            self.retry_at=time.monotonic()+1.2
+            GLib.timeout_add(1200,lambda:not self.session and not self.busy and self.connect_input() or False)
 
-    def info(self,*args):
-        if self.news:self.restart();return
-        d=Gtk.MessageDialog(transient_for=self,modal=True,message_type=Gtk.MessageType.INFO,buttons=Gtk.ButtonsType.NONE,text='Axel Keys '+updates.VERSION+' · Linux')
-        d.add_button('Проверить обновления',1);d.add_button('Закрыть',Gtk.ResponseType.CLOSE)
-        d.format_secondary_text('© 2026 Axel · https://github.com/axelsadovv/Axel-Keys\nУсловия в LICENSE.\n\nIBus включается отдельно. F8 — проверка, Shift+Пробел — пропуск. Правила и автозапуск окна — в «Приложениях».\n\nХранятся настройки, списки, счётчики, результаты тренировки и веса ручного обучения. Фонового сбора текста нет. Доступность функций зависит от поддержки IBus приложением. Игровые оверлеи и автоматическое обучение не перенесены. В сеть программа выходит только за обновлениями.')
-        answer=d.run();d.destroy();self.area.grab_focus()
-        if answer==1:self.status.set_text('Проверяю обновления…');self.look(True)
+    def tr(self,ru,en):
+        raw=self.screen.state[0] if self.screen.state else None
+        return en if language(raw[420] if raw else 0)=='en' else ru
+
+    def note(self,ru,en):
+        """A short message over the window."""
+        self.note_text=(ru,en);self.note_seq+=1;self.label()
 
     def steady(self):
         updates.started();return False
@@ -142,6 +211,7 @@ class AxelWindow(Gtk.Window):
         # Only this thread waits for the network.
         if self.looking or self.news or self.dead:return False
         self.looking=True
+        if args:self.update_text=('Проверяю обновления…','Checking for updates…');self.label()
         def work():
             try:found=updates.update()
             except Exception:found=None
@@ -152,10 +222,10 @@ class AxelWindow(Gtk.Window):
     def looked(self,found,asked):
         self.looking=False;self.news=found or ''
         if self.dead:return False
-        if found:
-            self.info_button.set_label('Обновить до '+found)
-            self.info_button.set_tooltip_text('Новая версия уже скачана и проверена. Перезапустится сама, когда вы не печатаете.')
-        elif asked:self.status.set_text('У вас последняя версия.' if found=='' else 'Не удалось проверить обновления. Попробуйте позже.')
+        if found:self.update_text=None
+        elif asked:self.update_text=(('У вас последняя версия.','You have the latest version.') if found=='' else
+            ('Не удалось проверить обновления. Попробуйте позже.','Could not check for updates. Try again later.'))
+        self.label()
         return False
 
     def renew(self):
@@ -166,7 +236,8 @@ class AxelWindow(Gtk.Window):
 
     def restart(self):
         state=self.get_window().get_state() if self.get_window() else 0
-        self.again=['--autostart'] if state & Gdk.WindowState.ICONIFIED else [];self.close()
+        self.again=['--hidden'] if not self.get_visible() else ['--autostart'] if state & Gdk.WindowState.ICONIFIED else []
+        self.quit()
 
     def use_layer(self,data,save=True):
         new=Channel()
@@ -185,36 +256,41 @@ class AxelWindow(Gtk.Window):
     def teaching(self,*args):
         if self.learning or self.dead:return
         if self.layer_error:
-            self.status.set_text('Файл suggestions.layer повреждён. Перезапись отключена.');return
-        dialog=Gtk.Dialog(title='Личные подсказки',transient_for=self,modal=True)
+            self.note('Файл suggestions.layer повреждён. Перезапись отключена.','The file suggestions.layer is damaged and will not be overwritten.');return
+        tr=self.tr
+        dialog=Gtk.Dialog(title=tr('Личные подсказки','Personal suggestions'),transient_for=self,modal=True)
         dialog.set_default_size(620,370);area=dialog.get_content_area();area.set_spacing(10);area.set_border_width(14)
-        title='Используется личная модель.' if self.layer else 'Используется исходная модель.'
-        area.add(Gtk.Label(label=title+'\nВведите примеры фраз, каждую с новой строки. До 200 строк, всего до 32 КиБ.\nОбучение идёт на компьютере. Сохраняются числовые веса.\nНе используйте пароли, личные или конфиденциальные данные.',xalign=0))
+        title=(tr('Используется личная модель.','Your own model is in use.') if self.layer else
+               tr('Используется исходная модель.','The base model is in use.'))
+        area.add(Gtk.Label(xalign=0,wrap=True,label=title+'\n'+tr(
+            'Введите примеры фраз, каждую с новой строки. До 200 строк, всего до 32 КиБ.\nОбучение идёт на компьютере. Сохраняются числовые веса.\nНе используйте пароли, личные или конфиденциальные данные.',
+            'Type example phrases, one per line. Up to 200 lines, 32 KiB in all.\nTraining runs on this computer. Only numbers are kept.\nDo not use passwords or personal or confidential text.')))
         field=Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR)
         field.set_input_hints(Gtk.InputHints.NO_SPELLCHECK)
         scroll=Gtk.ScrolledWindow();scroll.add(field);area.pack_start(scroll,True,True,0)
         error=Gtk.Label(xalign=0);area.add(error)
-        if self.layer:dialog.add_button('Вернуть исходную',2)
-        if self.layerfile.with_suffix('.prev').is_file():dialog.add_button('Предыдущие веса',3)
-        dialog.add_button('Отмена',Gtk.ResponseType.CANCEL);dialog.add_button('Обучить и сохранить',1)
+        if self.layer:dialog.add_button(tr('Вернуть исходную','Restore the base one'),2)
+        if self.layerfile.with_suffix('.prev').is_file():dialog.add_button(tr('Предыдущие веса','Previous weights'),3)
+        dialog.add_button(tr('Отмена','Cancel'),Gtk.ResponseType.CANCEL);dialog.add_button(tr('Обучить и сохранить','Train and save'),1)
         dialog.show_all();field.grab_focus();buf=field.get_buffer()
         while True:
             result=dialog.run()
             if result!=1:break
             try:batch=learning.prepare(buf.get_text(*buf.get_bounds(),False));break
-            except ValueError:error.set_text('Нужны непустые строки до 1024 байт каждая, всего до 32 КиБ.')
+            except ValueError:error.set_text(tr('Нужны непустые строки до 1024 байт каждая, всего до 32 КиБ.','Lines must not be empty: up to 1024 bytes each, 32 KiB in all.'))
         buf.set_text('');dialog.destroy();self.area.grab_focus()
         if self.dead:return
         if result in (2,3):
             try:
                 self.use_layer(None if result==2 else learning.read(self.layerfile.with_suffix('.prev')))
-                self.status.set_text('Исходная модель восстановлена.' if result==2 else 'Предыдущие веса восстановлены.')
-            except Exception:self.status.set_text('Не удалось сменить модель. Продолжаю с прежней.')
+                self.note(*(('Исходная модель восстановлена.','The base model is back.') if result==2 else
+                            ('Предыдущие веса восстановлены.','The previous weights are back.')))
+            except Exception:self.note('Не удалось сменить модель. Продолжаю с прежней.','The model could not be changed. The old one stays.')
         elif result==1:self.start_learning(batch)
 
     def start_learning(self,batch):
         if self.learning or self.dead:return
-        self.learning=True;self.teach.set_sensitive(False);self.teach.set_label('Идёт обучение…')
+        self.learning=True;self.label()
         def worker():
             try:result=learning.train(batch,self.layer)
             except Exception:result=None
@@ -223,12 +299,13 @@ class AxelWindow(Gtk.Window):
 
     def learned(self,result):
         if self.dead:return False
-        self.learning=False;self.teach.set_sensitive(True);self.teach.set_label('Обучить подсказки')
-        if result is None:self.status.set_text('Ошибка обучения. Сохранена прежняя модель.')
-        elif result[0] is None:self.status.set_text('Модель не приняла изменения. Попробуйте больше разных фраз.')
+        self.learning=False
+        kept=('Ошибка обучения. Сохранена прежняя модель.','Training failed. The old model stays.')
+        if result is None:self.note(*kept)
+        elif result[0] is None:self.note('Модель не приняла изменения. Попробуйте больше разных фраз.','The model took nothing from this. Try more varied phrases.')
         else:
-            try:self.use_layer(result[0]);self.status.set_text('Личные подсказки обновлены и сохранены.')
-            except Exception:self.status.set_text('Не удалось сохранить обучение. Сохранена прежняя модель.')
+            try:self.use_layer(result[0]);self.note('Личные подсказки обновлены и сохранены.','Your suggestions are updated and saved.')
+            except Exception:self.note(*kept)
         return False
 
     def word(self):
@@ -241,7 +318,7 @@ class AxelWindow(Gtk.Window):
         values=self.stats.setdefault(day,[0]*5);self.modified.add(day)
         if not suggest and not undo:
             try:self.audio.correct()
-            except Exception:self.status.set_text('Не удалось воспроизвести сигнал.')
+            except Exception:self.note('Не удалось воспроизвести сигнал.','The chime could not be played.')
         sign=-1 if undo else 1
         index=2 if suggest else 0
         values[index]=max(0,values[index]+sign)
@@ -256,24 +333,60 @@ class AxelWindow(Gtk.Window):
                 json.dump(self.stats,f)
             os.replace(f.name,self.daily)
             self.modified.clear()
-        except OSError:self.status.set_text('Не удалось сохранить статистику.')
+        except OSError:self.note('Не удалось сохранить статистику.','The counts could not be saved.')
 
-    def label(self):
+    def wanted(self):
+        """Input is on, or will be as soon as it can be connected: the program stays."""
+        return not self.local_only and bool(self.session or self.memory.exists() and not self.held_off)
+
+    def input_state(self):
+        """How input to other programs is, for the window: a word and the whole sentence."""
+        tr=self.tr
+        if self.local_only:
+            return 'no',tr('Здесь ввод в другие программы недоступен. Для Wayland нужны служба специальных возможностей (at-spi2) и её модуль для Python.',
+                           'Input to other programs is unavailable here. Wayland needs the accessibility service (at-spi2) and its Python module.')
         if self.session and self.lost:
             left=max(0,int(30-(time.monotonic()-self.last_retry))+1)
-            s=f'Ввод Linux прерван · повтор через {left} с' if left else 'Ввод Linux прерван · проверяю IBus'
-        elif self.channel.options.get('paused'):s='Автоисправление на паузе'
-        elif self.session:s='Ввод Linux включён · IBus · F8 — исправить слово'
-        else:s='Ввод Linux выключен · работает только окно Axel Keys'
-        if self.status.get_text()!=s:self.status.set_text(s)
+            return 'wait',(tr(f'Связь с IBus прервана, повтор через {left} с',f'The connection to IBus is lost, trying again in {left} s') if left else
+                           tr('Связь с IBus прервана, проверяю','The connection to IBus is lost, checking'))
+        if self.session and self.busy:return 'wait',tr('Подключаю IBus…','Connecting to IBus…')
+        if self.channel.options.get('paused') and self.session:return 'paused',tr('Автоисправление на паузе','Autocorrect is paused')
+        if self.session:
+            return 'on',tr('Исправления работают в других программах. F8 исправляет слово, Shift+Пробел пропускает его. Закрытое окно прячется, исправления продолжаются.',
+                           'Corrections work in other programs. F8 fixes the word, Shift+Space leaves it. A closed window hides and corrections go on.')
+        why=tr(*self.reason) if self.reason else ''
+        if self.memory.exists() and not self.held_off:
+            return 'wait',tr('Пока не подключилось, повторю сам.','Not connected yet, will try again by itself.')+(' '+why if why else '')
+        return 'off',why or tr('Выключено: исправляется только текст в окне Axel Keys','Off: only text in the Axel Keys window is corrected')
+
+    def label(self):
+        """Tell the window and the tray how things are; only what has changed is sent."""
+        if self.dead or self.pasting or not self.screen.state:return
+        state,text=self.input_state();tr=self.tr
+        heard=self.screen.state[0]
+        sound=(tr('Не открылся звуковой выход. Проверьте PipeWire или PulseAudio и модули GStreamer (base и good).',
+                  'The sound output did not open. Check PipeWire or PulseAudio and the GStreamer plugins (base and good).')
+               if self.audio.error and (heard[408] or heard[409]) else '')
+        data=dict(state=state,text=text,hint=tr(*self.hint) if self.hint and self.wanted() else '',
+                  news=self.news,update=tr(*self.update_text) if self.update_text else '',sound=sound,
+                  suggest=self.suggestion,note=tr(*self.note_text) if self.note_text else '',note_seq=self.note_seq,
+                  own=self.own_name,own_seq=self.own_seq,teaching=self.learning)
+        if data!=self.sent:
+            try:self.screen.host(data)
+            except OSError:return self.fail(tr('Ошибка связи с окном Axel Keys.','Lost the connection to the Axel Keys window.'))
+            self.sent=data;self.schedule(1)
         if self.tray:
             paused=self.channel.options.get('paused')
-            self.tray_pause.set_label('Продолжить исправления' if paused else 'Пауза')
-            self.tray.set_tooltip_text('Axel Keys · '+s)
+            for item,name in zip(self.tray_items,(tr('Открыть Axel Keys','Open Axel Keys'),
+                    tr('Продолжить исправления','Resume corrections') if paused else tr('Пауза','Pause'),
+                    tr('Отключить ввод Linux','Turn Linux input off'),tr('Выйти','Quit'))):
+                item.set_label(name)
+            self.tray.set_tooltip_text('Axel Keys · '+text)
 
     def restore(self,*args):
+        """The second start of the program and the tray: the window comes back."""
         if not self.dead:
-            self.deiconify();self.present();self.schedule(1)
+            self.show_all();self.deiconify();self.present();self.area.grab_focus();self.schedule(1)
 
     def tray_visible(self,visible):
         # The icon is only a status/control for an explicitly enabled IBus session.
@@ -283,48 +396,82 @@ class AxelWindow(Gtk.Window):
                 from gi.repository import XApp
                 icon=XApp.StatusIcon.new();icon.set_name('axel-keys-desktop')
                 icon.set_icon_name(str(BASE/'axel.png'));icon.connect('activate',self.restore)
-                menu=Gtk.Menu()
-                for label,action in [('Открыть Axel Keys',self.restore),('Пауза',self.pause),
-                                     ('Отключить ввод Linux',self.switch),('Выйти',self.close)]:
-                    item=Gtk.MenuItem(label=label);menu.append(item)
+                menu=Gtk.Menu();self.tray_items=[]
+                for action in (self.restore,self.pause,self.user_toggle,self.quit):
+                    item=Gtk.MenuItem(label='Axel Keys');menu.append(item);self.tray_items.append(item)
                     item.connect('activate',lambda _,fn=action:fn())
-                    if label=='Пауза':self.tray_pause=item
                 menu.show_all();icon.set_secondary_menu(menu)
                 self.tray_menu=menu;self.tray=icon
             except (ImportError,ValueError,GLib.Error,AttributeError):return
         if self.tray:self.tray.set_visible(visible)
 
-    def switch(self,*args):
+    def user_toggle(self,*args):
+        """The person turns input on or off. Only this forgets that it was on."""
         if self.local_only or self.busy or self.dead:return
-        self.busy=True;self.toggle.set_sensitive(False);self.area.grab_focus()
-        if self.session:self.memory.unlink(missing_ok=True)
-        if self.session:self.stop_composer();self.session.disconnect(self.detached);return
+        self.area.grab_focus()
+        on=bool(self.session) or self.memory.exists() and not self.held_off
+        self.held_off=False;self.fails=0;self.reason=None
+        if not on:return self.connect_input()
+        self.memory.unlink(missing_ok=True)
+        if self.session:self.disconnect_input()
+        else:self.label()
+
+    def enable_input(self):
+        if not self.session or self.held_off:
+            self.held_off=False
+            if not self.session and not self.busy:self.connect_input()
+
+    def connect_input(self):
+        if self.local_only or self.busy or self.dead or self.session:return
+        self.busy=True;self.toggle.set_sensitive(False)
         try:
             if not Axel.x11:Axel.x11=self.desk or display.Display()
             self.session=Session();self.session.register();self.session.switch(NAME,self.attached)
-        except Exception:
+        except Exception as exc:
+            # The engine says why in both languages, see bridge.Trouble.
+            self.reason=((exc.ru,exc.en) if hasattr(exc,'en') else
+                         ('Не удалось подключить IBus. Выберите обычную раскладку XKB.','Could not connect to IBus. Choose a plain XKB layout.'))
             self.attached(False)
+        self.label()
+
+    def disconnect_input(self):
+        """Leave IBus for now. input.on stays: whether to come back is decided by the caller."""
+        self.busy=True;self.toggle.set_sensitive(False)
+        self.stop_composer();self.session.disconnect(self.detached)
 
     def attached(self,ok):
         if self.dead or not ok:
+            if not ok and not self.reason:
+                self.reason=('Не удалось подключить IBus. Выберите обычную раскладку XKB.','Could not connect to IBus. Choose a plain XKB layout.')
+            if not ok:self.fails+=1
             if self.session:self.session.disconnect(self.detached)
             else:self.detached()
-            if not ok:self.status.set_text('Не удалось подключить IBus. Выберите обычную раскладку XKB.')
             return
-        self.lost=0;self.memory.touch(mode=0o600);self.session.on=self.rules.reconnect
+        self.lost=0;self.fails=0;self.reason=None;self.memory.touch(mode=0o600);self.session.on=self.rules.reconnect
         self.configure_composer()
         self.tray_visible(True)
-        self.toggle.set_label('Отключить ввод Linux');self.toggle.set_sensitive(True);self.busy=False;self.label()
+        self.toggle.set_sensitive(True);self.busy=False
+        try:kwinrc=(Path(os.environ.get('XDG_CONFIG_HOME') or Path.home()/'.config')/'kwinrc').read_text('utf-8','replace')
+        except OSError:kwinrc=''
+        self.hint=input_hint(os.environ,bool(self.desk),kwinrc)
+        self.label()
         self.host_status()
 
     def detached(self):
         self.stop_composer()
+        # One bus serves every connection: an abandoned one must not stay subscribed to it.
+        try:self.session.bus.disconnect(self.session.watch)
+        except (AttributeError,TypeError,GLib.Error):pass
         self.session=None;self.busy=False;self.lost=0;self.last_retry=0
         self.tray_visible(False)
         if self.dead:Gtk.main_quit();return
+        self.retry_at=time.monotonic()+RETRY[min(max(self.fails-1,0),len(RETRY)-1)]
         self.channel.feedback_reset()
-        self.toggle.set_label('Включить ввод Linux');self.toggle.set_sensitive(True);self.label()
+        self.toggle.set_sensitive(True);self.label()
         self.host_status()
+        # Turned off from the tray while hidden: nothing keeps the program out of sight.
+        # Another input method chosen: no window jumps up over the person's typing.
+        if not self.get_visible() and not self.wanted() and not self.held_off and self.sent is not None:self.restore()
 
     def stop_composer(self):
         if self.composer:self.composer.close();self.composer=None
@@ -337,7 +484,7 @@ class AxelWindow(Gtk.Window):
         except OSError:pass
 
     def host_status(self,new_photo=False):
-        if self.dead or getattr(self,'pasting',False):return
+        if self.dead or self.pasting:return
         try:
             pages=0
             for pid in (os.getpid(),self.screen.p.pid,self.channel.proc.pid):
@@ -346,28 +493,28 @@ class AxelWindow(Gtk.Window):
         except (OSError,ValueError,IndexError):mb=0
         try:
             self.screen.notify(-1005,self.photo,new_photo,bool(self.session and not self.busy and not self.lost),mb)
-            self.screen.notify(-1004,self.is_maximized(),self.lightened,self.is_active())
-        except OSError:self.fail('Ошибка связи с интерфейсом.')
+            self.screen.notify(-1004,self.is_maximized(),0,self.is_active())
+        except OSError:self.fail(self.tr('Ошибка связи с интерфейсом.','Lost the connection to the interface.'))
 
     def check(self):
         if self.dead:return False
-        if getattr(self,'pasting',False):return True
+        if self.pasting:return True
         self.host_status()
         if self.modified:
             try:self.flush()
-            except (OSError,EOFError):self.fail('Ошибка связи с окном Axel Keys.');return False
+            except (OSError,EOFError):self.fail(self.tr('Ошибка связи с окном Axel Keys.','Lost the connection to the Axel Keys window.'));return False
         if self.channel.proc.poll() is not None or not self.channel.ready:
-            self.fail('Ядро исправлений остановлено.');return False
+            self.fail(self.tr('Ядро исправлений остановлено.','The correction engine has stopped.'));return False
         if self.session and not self.busy:
             try:name=self.session.name()
             except GLib.Error:name=''
             if name==NAME:
                 if self.lost:
-                    self.lost=0;self.configure_composer();self.label()
-            elif self.rules.reconnect and name in ('',self.session.previous):
+                    self.lost=0;self.configure_composer()
+            # No engine at all is IBus restarting, never a choice of the person.
+            elif not name or self.rules.reconnect and name==self.session.previous:
                 self.lost+=1
                 if self.lost==1:self.stop_composer()
-                self.label()
                 # While the cooldown is active, keep the session available for
                 # explicit cancellation. A second reset used to detach for good.
                 if self.lost>=2 and name and time.monotonic()-self.last_retry>=30:
@@ -375,24 +522,55 @@ class AxelWindow(Gtk.Window):
                     if self.session.bus.is_connected() and self.session.conn and not self.session.conn.is_closed():
                         self.session.switch(NAME,self.attached)
                     else:
-                        self.stop_composer();self.session=None;self.busy=False;self.switch()
-                elif not name and self.lost>=40:self.switch()
-            else:self.switch()
+                        self.stop_composer()
+                        try:self.session.bus.disconnect(self.session.watch)
+                        except (AttributeError,TypeError,GLib.Error):pass
+                        self.session=None;self.busy=False;self.connect_input()
+                # IBus itself is gone: connect again later.
+                elif not name and self.lost>=40:
+                    self.reason=('IBus не отвечает.','IBus does not answer.');self.fails+=1;self.disconnect_input()
+            else:
+                # The person has taken another input method: do not take it back.
+                self.held_off=True
+                self.reason=('Выбран другой метод ввода, поэтому Axel Keys отошёл в сторону. Включите снова, когда нужно.',
+                             'Another input method was chosen, so Axel Keys stepped aside. Turn it on again when you like.')
+                self.disconnect_input()
+        elif (not self.session and not self.busy and not self.held_off and not self.local_only
+                and self.memory.exists() and time.monotonic()>=self.retry_at):
+            self.connect_input()
+        self.label()
         return True
 
     def play(self,large=False,preview=False):
         try:self.audio.play(large,preview)
-        except Exception:self.status.set_text('Не удалось воспроизвести звук клавиши.')
+        except Exception:self.note('Не удалось воспроизвести звук клавиши.','The key sound could not be played.')
 
     def sound_dialog(self,*args):
-        dlg=Gtk.FileChooserDialog(title='Звук клавиш на этот сеанс · PCM WAV до 3 секунд',transient_for=self,action=Gtk.FileChooserAction.OPEN)
-        dlg.set_local_only(True);dlg.add_buttons('Встроенные',2,'Отмена',Gtk.ResponseType.CANCEL,'Выбрать',1)
+        tr=self.tr
+        dlg=Gtk.FileChooserDialog(title=tr('Свой звук клавиш: PCM WAV до 3 секунд','Your own key sound: PCM WAV up to 3 seconds'),transient_for=self,action=Gtk.FileChooserAction.OPEN)
+        dlg.set_local_only(True);dlg.add_buttons(tr('Отмена','Cancel'),Gtk.ResponseType.CANCEL,tr('Выбрать','Choose'),1)
         fmt=Gtk.FileFilter();fmt.set_name('WAV');fmt.add_pattern('*.[Ww][Aa][Vv]');dlg.add_filter(fmt)
         result=dlg.run();path=dlg.get_filename();dlg.destroy()
-        if result in (1,2):
-            try:self.audio.custom(path if result==1 else None);self.play(preview=True)
-            except (OSError,ValueError):self.status.set_text('Не удалось открыть WAV. Сохранён прежний звук.')
+        if result==1 and path:self.own_sound(Path(path))
         self.area.grab_focus()
+
+    def own_sound(self,path):
+        """Take a WAV as the person's own set and keep a copy; None removes it."""
+        text=self.own_file.with_suffix('.txt')
+        if path is None:
+            self.audio.custom(None);self.own_name=''
+            self.own_file.unlink(missing_ok=True);text.unlink(missing_ok=True)
+            return self.label()
+        try:
+            self.audio.custom(str(path))
+        except (OSError,ValueError):
+            return self.note('Не удалось открыть WAV. Нужен PCM WAV до 3 секунд.','The WAV could not be opened. It has to be a PCM WAV of up to 3 seconds.')
+        self.own_name=''.join(c for c in path.stem if c.isprintable())[:60] or 'WAV'
+        try:
+            with tempfile.NamedTemporaryFile(dir=self.own_file.parent,delete=False) as f:f.write(path.read_bytes())
+            os.replace(f.name,self.own_file);text.write_text(self.own_name,'utf-8')
+        except (OSError,UnicodeError):self.note('Не удалось сохранить копию звука: он будет только до закрытия.','The sound could not be copied: it lasts only until the program closes.')
+        self.own_seq+=1;self.label()
 
     def set_photo(self,w,h,data):
         if self.renderer:self.paint_pool.submit(self.renderer.set_photo,w,h,data).result()
@@ -402,10 +580,11 @@ class AxelWindow(Gtk.Window):
     def look_dialog(self,name=None,data=None):
         """Save a look of the interface to a file, or read one."""
         saving=data is not None
-        dlg=Gtk.FileChooserDialog(title='Сохранить вид' if saving else 'Загрузить вид',transient_for=self,
+        tr=self.tr
+        dlg=Gtk.FileChooserDialog(title=tr('Сохранить вид','Save the look') if saving else tr('Загрузить вид','Load a look'),transient_for=self,
             action=Gtk.FileChooserAction.SAVE if saving else Gtk.FileChooserAction.OPEN)
-        dlg.set_local_only(True);dlg.add_buttons('Отмена',0,'Сохранить' if saving else 'Выбрать',1)
-        filt=Gtk.FileFilter();filt.set_name('Вид Axel Keys');filt.add_pattern('*.axellook');dlg.add_filter(filt)
+        dlg.set_local_only(True);dlg.add_buttons(tr('Отмена','Cancel'),0,tr('Сохранить','Save') if saving else tr('Выбрать','Choose'),1)
+        filt=Gtk.FileFilter();filt.set_name(tr('Вид Axel Keys','Axel Keys look'));filt.add_pattern('*.axellook');dlg.add_filter(filt)
         if saving:
             dlg.set_do_overwrite_confirmation(True)
             dlg.set_current_name(''.join('_' if c in '/\\' else c for c in name).lstrip('.')+'.axellook')
@@ -441,15 +620,16 @@ class AxelWindow(Gtk.Window):
 
     def action(self,code):
         if self.dead:return False
+        tr=self.tr
         try:
             if code==1:self.teaching()
             elif code==2:
-                if self.rules.dialog(self):self.configure_composer()
+                if self.rules.dialog(self,tr):self.configure_composer()
                 if not self.rules.feedback:self.channel.feedback_reset()
             elif code==3:
-                dlg=Gtk.FileChooserDialog(title='Фон · уменьшенная копия сохранится в Axel Keys',transient_for=self,action=Gtk.FileChooserAction.OPEN)
-                dlg.set_local_only(True);dlg.add_buttons('Отмена',0,'Выбрать',1)
-                filt=Gtk.FileFilter();filt.set_name('Изображения')
+                dlg=Gtk.FileChooserDialog(title=tr('Фон: уменьшенная копия сохранится в Axel Keys','Background: a smaller copy is kept by Axel Keys'),transient_for=self,action=Gtk.FileChooserAction.OPEN)
+                dlg.set_local_only(True);dlg.add_buttons(tr('Отмена','Cancel'),0,tr('Выбрать','Choose'),1)
+                filt=Gtk.FileFilter();filt.set_name(tr('Изображения','Pictures'))
                 for ext in ('jpeg','png','bmp','webp','gif'):filt.add_mime_type('image/'+ext)
                 dlg.add_filter(filt);answer=dlg.run();path=dlg.get_filename();dlg.destroy()
                 if answer==1 and path:self.load_photo(Path(path))
@@ -459,8 +639,10 @@ class AxelWindow(Gtk.Window):
             elif code==5:self.audio.correct(preview=True)
             elif code==6:Gtk.show_uri_on_window(self,'https://t.me/AxelTech9',Gdk.CURRENT_TIME)
             elif code==7 and not self.layer_error and not self.learning:
-                dlg=Gtk.MessageDialog(transient_for=self,modal=True,buttons=Gtk.ButtonsType.OK_CANCEL,text='Вернуть исходные подсказки?')
-                dlg.format_secondary_text('Предыдущие веса можно восстановить в разделе «Обучить подсказки».')
+                dlg=Gtk.MessageDialog(transient_for=self,modal=True,text=tr('Вернуть исходные подсказки?','Restore the base suggestions?'))
+                dlg.add_buttons(tr('Отмена','Cancel'),Gtk.ResponseType.CANCEL,tr('Вернуть','Restore'),Gtk.ResponseType.OK)
+                dlg.format_secondary_text(tr('Предыдущие веса можно восстановить в разделе «Дообучать подсказки».',
+                                             'The previous weights can be restored under Train suggestions.'))
                 answer=dlg.run();dlg.destroy()
                 if answer==Gtk.ResponseType.OK and self.layer:self.use_layer(None)
             elif code==8:self.iconify()
@@ -468,21 +650,60 @@ class AxelWindow(Gtk.Window):
             elif code==20:
                 name,data=self.screen.file;self.screen.file=None;self.look_dialog(name,data)
             elif code==21:self.look_dialog()
+            elif code==TOGGLE:self.user_toggle()
+            elif code==ENABLE:self.enable_input()
+            elif code==OWN_CHOOSE:self.sound_dialog()
+            elif code==OWN_REMOVE:self.own_sound(None)
+            elif code==UPDATE:
+                if self.news:self.restart()
+                else:self.look(True)
+            elif code==QUIT:self.quit()
             elif 10<=code<=15:
-                dlg=Gtk.ColorChooserDialog(title='Выберите цвет',transient_for=self);dlg.set_use_alpha(False)
+                dlg=Gtk.ColorChooserDialog(title=tr('Выберите цвет','Choose a colour'),transient_for=self);dlg.set_use_alpha(False)
                 answer=dlg.run();color=dlg.get_rgba();dlg.destroy()
                 if answer==Gtk.ResponseType.OK:
                     rgb=[round(255*c) for c in (color.red,color.green,color.blue)]
                     self.screen.notify(-1006,*rgb,code-10)
-        except Exception:self.status.set_text('Не удалось выполнить действие. Проверьте файл или настройки.')
+        except Exception:self.note('Не удалось выполнить действие. Проверьте файл или настройки.','That did not work. Check the file or the settings.')
         if not self.dead:self.area.grab_focus();self.schedule(1)
         return False
 
+    def wanted_scale(self):
+        """Pixels of the screen to a point of the window, or 0 while its size is unknown."""
+        a=self.area.get_allocation()
+        if a.width<10 or a.height<10:return 0
+        return max(.5,min(MAX_W/W,min(a.width/W,a.height/H)*self.area.get_scale_factor()))
+
+    def sync_scale(self):
+        # Drawn at the pixels of the screen, never stretched. The plain cairo fallback stays as it is.
+        if self.renderer:return
+        k=round(self.wanted_scale()*1000)
+        if k and abs(k-self.sent_scale)>1:
+            self.screen.notify(-1011,k);self.sent_scale=k
+
+    def apply_size(self):
+        """The size of the interface the person chose, the window with it, never beyond the screen."""
+        look=self.screen.look.get('skin') if isinstance(self.screen.look,dict) else None
+        size=look.get('size',1) if isinstance(look,dict) else 1
+        size=min(1.5,max(.8,size)) if isinstance(size,(int,float)) else 1
+        if size==self.size_chosen:return
+        first=self.size_chosen is None;self.size_chosen=size
+        width,height=round(W*size),round(H*size)
+        if self.workarea:
+            fit=min(1,(self.workarea[0]-24)/width,(self.workarea[1]-24)/height)
+            width,height=max(650,round(width*fit)),max(445,round(height*fit))
+        if first:self.set_default_size(width,height)
+        elif not self.is_maximized():self.resize(width,height)
+
     def refresh(self,x,y,held,scroll,key,*,present=True):
-        if self.dead or getattr(self,'pasting',False):return
+        if self.dead or self.pasting:return
         try:
             self.flush()
+            self.sync_scale()
+            if present and not (held or scroll or key or self.held) and self.background_only(x,y):
+                self.screen.tick();self.shows_picture(present);return
             frame=self.screen.frame(int(x),int(y),int(held),int(scroll),int(key))
+            self.sent_at=(x,y);self.last_full=time.monotonic()
             if self.screen.action:GLib.idle_add(self.action,self.screen.action)
             if self.screen.file:GLib.idle_add(self.action,20)
             if self.screen.card:
@@ -492,19 +713,14 @@ class AxelWindow(Gtk.Window):
             data,atlas,t,light,px,py,eco=frame
             if self.screen.changed:
                 self.channel.configure(*self.screen.state);self.audio.raw=self.screen.state[0];self.label()
+            self.apply_size()
+            self.point()
             if self.screen.preview:self.play(preview=True)
             self.home=self.screen.practice
             # Replacements can generate many WM_CHAR frames in the same GTK event.
             # Keep the most recent full atlas even if the intermediate frame is skipped.
             if self.renderer is None:
-                self.fresh|=self.screen.painted==2
-                # A newer picture is still being painted: come back for it soon.
-                if self.screen.painted==3:self.active=max(self.active,time.monotonic()+.1);self.schedule(30)
-                if present and self.fresh:
-                    # A copy: the window may draw the next picture while GTK shows this one.
-                    self.fresh=False
-                    self.surface=cairo.ImageSurface.create_for_data(bytearray(self.screen.picture),cairo.FORMAT_RGB24,1080,740)
-                    self.area.queue_draw()
+                self.shows_picture(present)
                 return
             if atlas:self.waiting_atlas=atlas
             if not present:return
@@ -518,7 +734,36 @@ class AxelWindow(Gtk.Window):
             self.pending_frame=(data,t,light,px,py,eco,raw)
             if not self.painting:self.submit_frame()
         except Exception as exc:
-            self.fail('Ошибка ядра Axel Keys: '+type(exc).__name__)
+            self.fail(self.tr('Ошибка ядра Axel Keys: ','Axel Keys engine error: ')+type(exc).__name__)
+
+    def background_only(self,x,y):
+        """Nothing has happened since the last frame and only the silk moves: the page need not be built."""
+        return bool(self.screen.picture is not None and self.screen.only and not self.screen.dirty
+                    and (x,y)==self.sent_at and time.monotonic()>=self.active and time.monotonic()-self.last_full<1)
+
+    def shows_picture(self,present):
+        self.fresh|=self.screen.painted==2
+        # A newer picture is still being painted: come back for it soon.
+        if self.screen.painted==3:self.schedule(30)
+        if not present or not self.fresh:return
+        # A copy: the window may draw the next picture while GTK shows this one.
+        self.fresh=False
+        w,h=self.screen.size
+        data=bytearray(memoryview(self.screen.picture)[:w*h*4])
+        self.backing_from(data,w)
+        self.surface=cairo.ImageSurface.create_for_data(data,cairo.FORMAT_RGB24,w,h,w*4)
+        self.area.queue_draw()
+
+    def backing_from(self,data,width):
+        # Around a window of another shape goes the tone of the picture's corner, light or dark.
+        at=(2*width+2)*4
+        if len(data)>at+2:self.backing=(data[at+2]/255,data[at+1]/255,data[at]/255)
+
+    def point(self):
+        """A hand over what can be pressed, as on Windows."""
+        if self.screen.hand!=self.hand and self.area.get_window():
+            self.hand=self.screen.hand
+            self.area.get_window().set_cursor(Gdk.Cursor.new_from_name(self.area.get_display(),'pointer') if self.hand else None)
 
     def submit_frame(self):
         data,t,light,px,py,eco,raw=self.pending_frame
@@ -532,29 +777,35 @@ class AxelWindow(Gtk.Window):
         if self.dead:return False
         try:
             self.surface=job.result()
+            self.backing_from(self.surface.get_data(),self.surface.get_width())
             self.area.queue_draw()
             if self.pending_frame is not None:self.submit_frame()
-        except Exception as exc:self.fail('Ошибка отрисовки: '+type(exc).__name__)
+        except Exception as exc:self.fail(self.tr('Ошибка отрисовки: ','Drawing error: ')+type(exc).__name__)
         return False
 
     def background_idle(self):
         return not (self.held or self.is_active() or time.monotonic()<self.active)
 
     def animating(self):
-        raw=self.audio.raw
-        moving_bg=not raw[407] and not self.lightened and not raw[14] and raw[22]==0
-        return self.held or time.monotonic()<self.active or self.is_active() and (self.training or moving_bg)
+        return bool(self.held or time.monotonic()<self.active or self.screen.wake==0)
+
+    def pace(self):
+        """Milliseconds until the next frame: what the window asked for, slower when nobody looks."""
+        if self.animating():return 16
+        wake=self.screen.wake
+        if wake is None:return 300 if self.is_active() else 1000
+        return max(16,min(wake,1000)) if self.is_active() else max(200,min(wake,1000))
 
     def focus_changed(self,*args):
-        if not self.dead and not getattr(self,'pasting',False):
-            try:self.screen.notify(-1004,self.is_maximized(),self.lightened,self.is_active())
-            except OSError:self.fail('Ошибка связи с окном Axel Keys.')
+        if not self.dead and not self.pasting:
+            try:self.screen.notify(-1004,self.is_maximized(),0,self.is_active())
+            except OSError:self.fail(self.tr('Ошибка связи с окном Axel Keys.','Lost the connection to the Axel Keys window.'))
         if self.is_active():self.schedule(1)
 
     def schedule(self,ms):
         if self.dead:return
         if self.clock_id:return
-        if ms<=30 and self.get_mapped():
+        if ms<=16 and self.get_mapped():
             if self.timer:GLib.source_remove(self.timer);self.timer=0
             self.clock_id=self.area.add_tick_callback(self.vsync)
             return
@@ -573,7 +824,7 @@ class AxelWindow(Gtk.Window):
             self.last_clock=now
             if not self.painting:self.refresh(self.x,self.y,self.held,0,0)
             if self.animating():return True
-        self.clock_id=0;self.schedule(300)
+        self.clock_id=0;self.schedule(max(17,self.pace()))
         return False
 
     def tick(self):
@@ -583,28 +834,39 @@ class AxelWindow(Gtk.Window):
             self.schedule(400)
         else:
             self.refresh(self.x,self.y,self.held,0,0)
-            self.schedule(30 if self.animating() else 300)
+            self.schedule(self.pace())
         return False
 
     def draw(self,area,ctx):
+        width,height=area.get_allocated_width(),area.get_allocated_height()
+        ctx.set_source_rgb(*self.backing);ctx.paint()
         if self.surface:
-            self.scale=min(area.get_allocated_width()/1080,area.get_allocated_height()/740)
-            self.left=(area.get_allocated_width()-1080*self.scale)/2
-            self.top=(area.get_allocated_height()-740*self.scale)/2
-            ctx.set_source_rgb(.05,.05,.05);ctx.paint();ctx.translate(self.left,self.top);ctx.scale(self.scale,self.scale)
+            sf=area.get_scale_factor()
+            self.scale=min(width/W,height/H)
+            # On a whole pixel of the screen, so that a picture of the right size is not blurred.
+            self.left=round((width-W*self.scale)/2*sf)/sf
+            self.top=round((height-H*self.scale)/2*sf)/sf
+            self.surface.set_device_scale(self.surface.get_width()/(W*self.scale),self.surface.get_height()/(H*self.scale))
+            ctx.translate(self.left,self.top)
             ctx.set_source_surface(self.surface,0,0);ctx.paint()
-        else:
-            ctx.set_source_rgb(.05,.05,.05);ctx.paint()
+            k=self.wanted_scale()
+            if not self.renderer and k and abs(round(k*1000)-self.sent_scale)>1:self.schedule(1)
         return True
+
+    def leave(self,widget,event):
+        if not self.held:
+            self.x=self.y=-1000;self.active=time.monotonic()+.35;self.schedule(1)
+        return False
 
     def position(self,event):
         self.x=int((event.x-getattr(self,'left',0))/self.scale)
         self.y=int((event.y-getattr(self,'top',0))/self.scale)
         self.active=time.monotonic()+.35
-        self.schedule(30)
+        self.schedule(1)
 
     def scroll(self,widget,event):
-        self.position(event);self.demo=False;self.text=''
+        # The practice line stays in use while the page is scrolled.
+        self.position(event);self.demo=self.screen.practice
         if event.direction==Gdk.ScrollDirection.SMOOTH:self.delta-=event.delta_y
         else:self.delta+=1 if event.direction==Gdk.ScrollDirection.UP else -1
         step=int(self.delta);self.delta-=step
@@ -616,7 +878,8 @@ class AxelWindow(Gtk.Window):
         return True
 
     def clipboard_text(self):
-        self.screen.paste=None;self.pasting=True
+        # Read only when the window asks for it.
+        self.pasting=True
         try:return Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).wait_for_text()
         finally:self.pasting=False
 
@@ -631,11 +894,7 @@ class AxelWindow(Gtk.Window):
             elif x>=942:self.iconify()
             else:self.begin_move_drag(1,int(event.x_root),int(event.y_root),event.time)
             return True
-        if 24<=x<=226 and 140<=y<=492:self.training=183<=y<227
-        self.demo=False;self.text='';self.label()
-        self.screen.paste=None
-        if self.training and self.screen.state[0][185]==8 and 281<=x<=495 and 252<=y<=288:
-            self.screen.paste=self.clipboard_text
+        self.demo=False;self.text='';self.suggestion='';self.label()
         self.refresh(x,y,0,0,0,present=False)
         self.held=1
         self.refresh(self.x,self.y,1,0,0)
@@ -646,7 +905,6 @@ class AxelWindow(Gtk.Window):
         self.position(event);self.held=0
         self.refresh(self.x,self.y,0,0,0)
         self.demo=self.screen.practice
-        self.screen.paste=None
         return True
 
     def release_key(self,widget,event):
@@ -663,9 +921,15 @@ class AxelWindow(Gtk.Window):
 
     def key(self,widget,event):
         if event.state & Gtk.accelerator_get_default_mod_mask()==Gdk.ModifierType.CONTROL_MASK:
+            # Ctrl+Backspace: the last word, as on Windows.
+            if event.keyval==Gdk.KEY_BackSpace and not self.screen.capturing:
+                self.active=time.monotonic()+.4;self.schedule(1)
+                if self.demo and self.home:self.example(127)
+                else:self.refresh(self.x,self.y,0,0,127)
+                return True
             if event.keyval in (Gdk.KEY_f,Gdk.KEY_Cyrillic_a):self.refresh(self.x,self.y,0,0,6);return True
             if event.keyval in (Gdk.KEY_v,Gdk.KEY_Cyrillic_em):
-                self.screen.paste=self.clipboard_text;self.refresh(self.x,self.y,0,0,22);self.screen.paste=None;return True
+                self.refresh(self.x,self.y,0,0,22);return True
         combo=shortcut(event.keyval,int(event.state))
         if combo:
             if self.screen.capturing:
@@ -683,7 +947,7 @@ class AxelWindow(Gtk.Window):
                 key=-(111+int(name[1:]))
         if key:
             self.active=time.monotonic()+.4
-            self.schedule(30)
+            self.schedule(1)
             if key>0:self.play(key in (13,32))
             if self.demo and self.home:self.example(key)
             else:self.refresh(self.x,self.y,0,0,key)
@@ -691,14 +955,15 @@ class AxelWindow(Gtk.Window):
 
     def example(self,key):
         def write(c):self.refresh(self.x,self.y,0,0,ord(c),present=False)
-        o=self.channel.options;self.label()
-        match=WORD.search(self.text)
-        if match and (key==32 or key==9 or key==13 and o['fix_on_enter']):
+        o=self.channel.options;self.suggestion=''
+        accept,shown=ACCEPT[o.get('accept',0)]
+        match=WORD.search(self.text);explicit=key==accept
+        if match and (key==32 or explicit or key==13 and o['fix_on_enter']):
             word=match[1];left=self.text[:-len(word)]
             ctx=CONTEXT.search(left);ctx=ctx[0] if ctx else ''
-            edit=self.channel.ask(ctx,word,start=ctx==left,explicit=key==9) if not o['confirm'] or key==9 else None
+            edit=self.channel.ask(ctx,word,start=ctx==left,explicit=explicit) if not o['confirm'] or explicit else None
             old,result=(edit[:2] if edit else (word,None))
-            if key==9 and not result and o['suggest']:
+            if explicit and not result and o['suggest']:
                 suffix=self.channel.ask(ctx,word,True)
                 if suffix:result=word+suffix
             if result and len(result)<=80:
@@ -711,17 +976,21 @@ class AxelWindow(Gtk.Window):
                         if not Axel.x11:Axel.x11=self.desk or display.Display()
                         groups.change(Axel.x11,edit[2])
                     except Exception:pass
-                self.count(key==9 and result.startswith(word),len(result)-len(old))
-                if key==9:key=32
+                self.count(explicit and result.startswith(word),len(result)-len(old))
+                if explicit:key=32
         self.refresh(self.x,self.y,0,0,key)
         if key==8:self.text=self.text[:-1]
+        elif key==127:
+            word=self.text.rstrip();self.text=word[:max(word.rfind(' '),-1)+1]
         elif key>=32:self.text=(self.text+chr(key))[-160:]
-        else:self.text=''
+        # Shift for a capital and the like leave the word as it was.
+        elif key not in (-16,-17,-18,-91,-92):self.text=''
         match=WORD.search(self.text)
         if match and o['suggest']:
             word=match[1];ctx=CONTEXT.search(self.text[:-len(word)])
             suffix=self.channel.ask(ctx[0] if ctx else '',word,True)
-            if suffix:self.status.set_text('Tab → '+word+suffix)
+            if suffix:self.suggestion=shown+' → '+word+suffix
+        self.label()
 
     def fail(self,text):
         if self.dead:return
@@ -729,12 +998,20 @@ class AxelWindow(Gtk.Window):
         GLib.idle_add(self.finish)
 
     def close(self,*unused):
+        """The cross, Esc and Alt+F4: the window hides while input is on, as on Windows."""
+        if not self.dead:
+            if self.wanted():self.hide()
+            else:self.quit()
+        return True
+
+    def quit(self,*unused):
         if not self.dead:
             self.dead=True;self.finish()
         return True
 
     def finish(self):
-        updates.started()
+        # A version that failed is not one that works, see launch.py.
+        if not getattr(self,'error',None):updates.started()
         self.stop_composer()
         if self.timer:GLib.source_remove(self.timer);self.timer=0
         if self.clock_id:self.area.remove_tick_callback(self.clock_id);self.clock_id=0
@@ -763,11 +1040,16 @@ def main():
     try:
         win=AxelWindow()
         if '--autostart' in sys.argv[1:]:win.iconify()
-        win.show_all();win.area.grab_focus()
+        # Restarted for an update while hidden: stay hidden.
+        if '--hidden' in sys.argv[1:] and win.wanted():win.area.show()
+        else:win.show_all();win.area.grab_focus()
         if app:app.connect('activate',win.restore)
-        for sig in (signal.SIGTERM,signal.SIGINT):GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,sig,win.close)
+        for sig in (signal.SIGTERM,signal.SIGINT):GLib.unix_signal_add(GLib.PRIORITY_DEFAULT,sig,win.quit)
         Gtk.main();error=getattr(win,'error',None)
-    except Exception as exc:error='Не удалось открыть Axel Keys: '+type(exc).__name__
+    except Exception as exc:
+        en=saved_language()=='en'
+        why=diagnose()
+        error=why[en] if why else ('Could not open Axel Keys: ' if en else 'Не удалось открыть Axel Keys: ')+type(exc).__name__
     if error:
         dialog=Gtk.MessageDialog(message_type=Gtk.MessageType.ERROR,buttons=Gtk.ButtonsType.CLOSE,text=error)
         dialog.run();dialog.destroy();return 1

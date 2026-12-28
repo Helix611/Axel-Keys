@@ -18,16 +18,26 @@ def running():
     return False
 
 
+def usable(version):
+    return newer(version, VERSION) and version != read(HOME / 'bad') and (folder(version) / 'desktop.py').is_file()
+
+
+def previous():
+    """The update that worked last (updates.started()), or else the installed version."""
+    version = read(HOME / 'works')
+    return folder(version) if usable(version) else BASE
+
+
 def pick():
     version = read(HOME / 'current')
-    if not newer(version, VERSION) or version == read(HOME / 'bad') or not (folder(version) / 'desktop.py').is_file():
-        return BASE
+    if not usable(version):
+        return previous()
     if not running():
         if read(HOME / 'trying') == version:
             # It was started once and never got as far as updates.started().
             write(HOME / 'bad', version)
             (HOME / 'trying').unlink(missing_ok=True)
-            return BASE
+            return previous()
         if read(HOME / 'good') != version:
             write(HOME / 'trying', version)
             write(HOME / 'good', version)

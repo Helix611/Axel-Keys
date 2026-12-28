@@ -149,6 +149,18 @@ struct Targets {
     kept: Option<(Tex, wgpu::BindGroup)>,
     /// The halving `mid` is as large as.
     middle: usize,
+    /// The blur of the background alone, kept while the background stands.
+    bare: Option<Bare>,
+}
+
+/// Copies of the two blurred pictures the glass over the background reads; the sharp one is cheap
+/// to draw anew.
+struct Bare {
+    blur: Tex,
+    mid: Tex,
+    bind: wgpu::BindGroup,
+    /// The halving `blur` is a copy of.
+    stop: usize,
 }
 
 /// Seconds between two pictures of a moving background, as usual and on a slow computer.
@@ -210,6 +222,12 @@ pub struct Gfx {
     fine: bool,
     /// The scene must be painted anew from the background up.
     whole: bool,
+    /// Where `Targets::bare` holds the blur of the background as it is now.
+    bare_read: Vec<Area>,
+    /// Where all the glass over the background looked when it was last missed there.
+    bare_wanted: Vec<Area>,
+    /// Grows with every change of the one picture: who keeps its place in it knows when to send again.
+    pub pictures: u64,
     /// The finished picture can be copied to the window without a pass of its own.
     copies: bool,
     /// The processor draws: there is no fit graphics card.
@@ -428,6 +446,9 @@ impl Gfx {
             prev_scale: 0.0,
             fine: false,
             whole: true,
+            bare_read: vec![],
+            bare_wanted: vec![],
+            pictures: 0,
             copies,
             software,
             easel: own.then(|| Easel {
@@ -460,9 +481,15 @@ impl Gfx {
             if eco {
                 // The effect preview is hidden; release its previous full-size image.
                 self.image = picture(&self.device, 4, 4);
+                self.pictures += 1;
             }
             self.rebuild_targets();
         }
+    }
+
+    /// Windows threw the picture away: without a graphics card it has to be put back whole.
+    pub fn expose(&mut self) {
+        self.whole = true;
     }
 
     fn rebuild_targets(&mut self) {
@@ -699,6 +726,7 @@ impl Gfx {
 
     /// Keep a picture for this frame; returns the part of the texture it takes.
     pub fn upload(&mut self, w: u32, h: u32, px: &[u32]) -> [f32; 2] {
+        self.pictures += 1;
         if px.len() != (w * h) as usize || w == 0 || h == 0 || w.max(h) > 2048 {
             return [0.0; 2];
         }
@@ -820,6 +848,13 @@ impl Gfx {
             self.queue.write_buffer(&self.globals, after as u64, &bytes[after..]);
         }
         let whole = self.whole || repaint || light != self.back_light || scale != self.prev_scale || self.eco;
+        if whole {
+            self.bare_read.clear();
+        }
+        // Clear glass has no blur to keep; a slow computer with flat glass keeps its own, `kept`.
+        if !self.eco && self.halvings(scale) > 0.0 && f.snaps.contains(&0) && (self.t.kept.is_none() || self.level > 0) {
+            self.make_bare(self.stops(self.halvings(scale)).1);
+        }
         // Nothing at all has changed: the scene is the picture already.
         // A list that is only shorter differs too: what was closed must not stay on the screen.
         let same = !whole && mouse == self.prev_mouse
@@ -887,8 +922,39 @@ impl Gfx {
                                 glass = bind;
                             }
                             _ => {
-                                self.photograph(&mut e, &read, s > 0, scale);
-                                glass = &self.t.bind_glass[stop];
+                                let bare = self.t.bare.as_ref().filter(|_| s == 0);
+                                match bare {
+                                    // The background has not changed: its blur is there already.
+                                    Some(bare) if !whole && within(&read, &self.bare_read) => {
+                                        let n = self.halvings(scale).ceil() as usize;
+                                        let full = (self.t.scene.w, self.t.scene.h);
+                                        let sharp: Vec<Area> = read.iter().map(|&a| grow(a, around_sharp(n), full)).collect();
+                                        self.below(&mut e, &self.t.snap.view, &sharp);
+                                        glass = &bare.bind;
+                                    }
+                                    _ => {
+                                        let mut taken = read;
+                                        let mut keep = whole && bare.is_some();
+                                        if !whole && bare.is_some() {
+                                            // Panes have moved since the blur was kept. Once they
+                                            // stand again, the blur for all of them is kept anew.
+                                            let all = under_glass(&f.quads[s as usize..until as usize], &[[0, 0, size.0, size.1]], &self.reach(scale), size);
+                                            if all == self.bare_wanted && within(&taken, &all) {
+                                                (taken, keep) = (all, true);
+                                            } else {
+                                                self.bare_wanted = all;
+                                            }
+                                        }
+                                        self.photograph(&mut e, &taken, s > 0, scale);
+                                        glass = &self.t.bind_glass[stop];
+                                        if let Some(bare) = bare.filter(|_| keep) {
+                                            let from = &self.t.chain[bare.stop].tex;
+                                            e.copy_texture_to_texture(from.as_image_copy(), bare.blur.tex.as_image_copy(), from.size());
+                                            e.copy_texture_to_texture(self.t.mid.tex.as_image_copy(), bare.mid.tex.as_image_copy(), self.t.mid.tex.size());
+                                            self.bare_read = taken;
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -909,6 +975,19 @@ impl Gfx {
             self.queue.present(out);
         }
         true
+    }
+
+    /// Make room for the kept blur of the background, if there is none yet.
+    fn make_bare(&mut self, stop: usize) {
+        if self.t.bare.as_ref().is_some_and(|b| b.stop == stop) {
+            return;
+        }
+        self.bare_read.clear();
+        let usage = wgpu::TextureUsages::COPY_DST;
+        let like = |t: &Tex| make(&self.device, t.w, t.h, FORMAT, usage);
+        let (blur, mid) = (like(&self.t.chain[stop]), like(&self.t.mid));
+        let bind = glass_bind(&self.device, &self.tex_layout, &self.samp, [&self.atlas, &self.image], [&self.t.snap, &blur, &mid]);
+        self.t.bare = Some(Bare { blur, mid, bind, stop });
     }
 
     /// The same on the processor.
@@ -1168,6 +1247,37 @@ impl Gfx {
     }
 }
 
+/// Each of `areas` is covered by the parts `kept`, which do not overlap.
+fn within(areas: &[Area], kept: &[Area]) -> bool {
+    areas.iter().all(|&a| {
+        let inside = kept.iter().map(|k| {
+            let both = [a[0].max(k[0]), a[1].max(k[1]), a[2].min(k[2]), a[3].min(k[3])];
+            if both[0] < both[2] && both[1] < both[3] { surface_of(both) } else { 0 }
+        });
+        inside.sum::<u64>() == surface_of(a)
+    })
+}
+
+/// The textures a shader reads: the two of its own, the letters, the ready picture and the middle blur.
+fn glass_bind(d: &wgpu::Device, l: &wgpu::BindGroupLayout, s: &wgpu::Sampler, fixed: [&Tex; 2], of: [&Tex; 3]) -> wgpu::BindGroup {
+    let [a, b, m] = of;
+    fn view(binding: u32, t: &Tex) -> wgpu::BindGroupEntry<'_> {
+        wgpu::BindGroupEntry { binding, resource: wgpu::BindingResource::TextureView(&t.view) }
+    }
+    d.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: None,
+        layout: l,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::Sampler(s) },
+            view(1, a),
+            view(2, b),
+            view(3, fixed[0]),
+            view(4, fixed[1]),
+            view(5, m),
+        ],
+    })
+}
+
 impl Targets {
     /// Any texture that is not being drawn to; the background shader does not read it.
     fn bind_scene_free(&self) -> wgpu::BindGroup {
@@ -1285,20 +1395,7 @@ fn targets(
     coarse: bool,
     fine: bool,
 ) -> Targets {
-    let bind3 = |a: &Tex, b: &Tex, m: &Tex| {
-        d.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: None,
-            layout: l,
-            entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::Sampler(s) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&a.view) },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&b.view) },
-                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&fixed[0].view) },
-                wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&fixed[1].view) },
-                wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::TextureView(&m.view) },
-            ],
-        })
-    };
+    let bind3 = |a: &Tex, b: &Tex, m: &Tex| glass_bind(d, l, s, fixed, [a, b, m]);
     let bind = |a: &Tex, b: &Tex| bind3(a, b, b);
     // In Economy Mode only the scene is drawn; the bind-group slots need valid views, not images.
     // Without glass there is a background, but nothing looks through anything.
@@ -1320,7 +1417,7 @@ fn targets(
     }
     // On a fine screen half the pixels are more than the eye or the glass needs.
     let middle = usize::from(fine).min(chain.len() - 1);
-    let mid = make(d, chain[middle].w, chain[middle].h, FORMAT, wgpu::TextureUsages::RENDER_ATTACHMENT);
+    let mid = make(d, chain[middle].w, chain[middle].h, FORMAT, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC);
     // The quarter-size background saves more memory than this takes.
     let kept = (coarse && !plain).then(|| {
         let blur = make(d, chain[0].w, chain[0].h, FORMAT, wgpu::TextureUsages::RENDER_ATTACHMENT);
@@ -1337,6 +1434,7 @@ fn targets(
         kept,
         middle,
         mid,
+        bare: None,
         soft,
         back,
         scene,

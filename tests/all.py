@@ -19,7 +19,7 @@ else:
     if not (ROOT / "linux" / "axel-linux").exists():
         print("Linux: run linux/build-rust.sh first to test the program itself, see linux/README.md\n")
     else:
-        steps += [(f"Linux: {n}", ["/usr/bin/python3", "-B", n], ROOT / "linux") for n in ("quality.py", "test_layout.py", "test_recovery.py")]
+        steps += [(f"Linux: {n}", ["/usr/bin/python3", "-B", n], ROOT / "linux") for n in ("quality.py", "test_layout.py", "test_recovery.py", "test_rules.py")]
 steps.append(exam)
 if "--quick" in sys.argv:
     steps = [exam]

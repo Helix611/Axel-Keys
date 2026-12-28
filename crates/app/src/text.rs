@@ -11,6 +11,8 @@ use swash::{FontRef, GlyphId};
 pub enum Face {
     Text,
     Icons,
+    /// Our own icons, those of the newer sections, from `assets/icons.ttf`.
+    Own,
     /// Every letter as wide as the next: for the text of a typing test.
     Mono,
 }
@@ -39,6 +41,15 @@ fn files() -> &'static Files {
             mono: first(&["CascadiaMono.ttf", "consola.ttf", "cour.ttf"]),
         }
     })
+}
+
+/// Fluent System Icons, made to the measures of the system icon font: `train/icons.py`.
+const OWN: &[u8] = include_bytes!("../assets/icons.ttf");
+
+/// The font that has this icon: ours, or else the one of Windows.
+pub fn icon_face(c: char) -> Face {
+    let ours = FontRef::from_index(OWN, 0).is_some_and(|f| f.charmap().map(c) != 0);
+    if ours { Face::Own } else { Face::Icons }
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -70,15 +81,19 @@ pub struct Glyph {
 /// A shaped line: every glyph with its x position, and the width of it all.
 pub type Line = (Vec<(GlyphKey, i32)>, f32);
 
-/// Shaped lines that are kept; a page of the window has a couple of hundred.
+/// Shaped lines in one generation; a page of the window has a couple of hundred. When it is full it
+/// becomes the older one, and what is still on the screen moves back without being shaped again.
 const KEPT: usize = 700;
+
+type Lines = FxHashMap<(u32, u32, Face), FxHashMap<String, Rc<Line>>>;
 
 #[derive(Default)]
 pub struct Text {
     shape: ShapeContext,
     scale: ScaleContext,
     /// Lines shaped before, by style and then by text: a page is drawn again and again.
-    lines: FxHashMap<(u32, u32, Face), FxHashMap<String, Rc<Line>>>,
+    lines: Lines,
+    older: Lines,
     kept: usize,
 }
 
@@ -87,6 +102,7 @@ impl Text {
         let f = files();
         let (d, var): (&'static [u8], bool) = match s.face {
             Face::Icons => (f.icons, false),
+            Face::Own => (OWN, false),
             Face::Mono => (f.mono, f.mono_variable),
             Face::Text if f.variable => (f.text, true),
             Face::Text if s.weight >= 550.0 => (f.bold, false),
@@ -104,11 +120,16 @@ impl Text {
         if let Some(line) = self.lines.get(&style).and_then(|by_text| by_text.get(text)) {
             return line.clone();
         }
-        let mut glyphs = vec![];
-        let width = self.layout(text, s, |k, at| glyphs.push((k, at)));
-        let line = Rc::new((glyphs, width));
+        let line = match self.older.get_mut(&style).and_then(|by_text| by_text.remove(text)) {
+            Some(line) => line,
+            None => {
+                let mut glyphs = vec![];
+                let width = self.layout(text, s, |k, at| glyphs.push((k, at)));
+                Rc::new((glyphs, width))
+            }
+        };
         if self.kept >= KEPT {
-            self.lines.clear();
+            self.older = std::mem::take(&mut self.lines);
             self.kept = 0;
         }
         self.lines.entry(style).or_default().insert(text.to_string(), line.clone());
