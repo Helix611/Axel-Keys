@@ -20,6 +20,13 @@ else:
         print("Linux: run linux/build-rust.sh first to test the program itself, see linux/README.md\n")
     else:
         steps += [(f"Linux: {n}", ["/usr/bin/python3", "-B", n], ROOT / "linux") for n in ("quality.py", "test_layout.py", "test_recovery.py", "test_rules.py")]
+# On Linux the live typing tests too, one after another: each opens a screen of its own.
+if not WINDOWS and (ROOT / "linux" / "axel-linux").exists():
+    live = [["test_learning.py"], ["test_ibus.py", "--advanced"], ["test_wayland.py"], ["test_wayland.py", "sway"], ["test_ui.py"]]
+    package = ROOT / "linux" / "dist" / "AxelKeys-linux-amd64.tar.gz"
+    if package.exists():
+        live.append(["test_updates.py", str(package)])
+    steps += [("Linux: " + " ".join(n[:1] + [x for x in n[1:] if x != str(package)]), ["/usr/bin/python3", "-B", *n], ROOT / "linux") for n in live]
 steps.append(exam)
 steps += [
     ("Quality: the large sets", [sys.executable, "tests/sets.py"], ROOT),

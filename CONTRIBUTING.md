@@ -25,7 +25,7 @@
 python tests/all.py
 ```
 
-На Linux `python3`, на Windows можно двойным щелчком по `tests/run.cmd`. Команда собирает проект и запускает всё: тесты движка и программы, общий тест, большие наборы и замер памяти и скорости. Всё вместе идёт долго, потому что наборы большие. Сводку в конце и обе таблицы скопируйте в pull request.
+На Linux `python3`, на Windows можно двойным щелчком по `tests/run.cmd`. Команда собирает проект и запускает всё: тесты движка и программы, общий тест, большие наборы и замер памяти и скорости, а на Linux ещё живые тесты набора, окна и обновлений (для обновлений сначала `sh package.sh`). Это всё, чем проверяет версии сам автор, кроме обновления установщика с прошлых версий. Всё вместе идёт долго, потому что наборы большие. Сводку в конце и обе таблицы скопируйте в pull request.
 
 | Что | Команда | Что показывает |
 |---|---|---|
@@ -89,14 +89,7 @@ cargo fetch && sh build-rust.sh
 cd .. && python3 tests/all.py
 ```
 
-| Что вы меняли | Ещё запустить из папки `linux`, по одному |
-|---|---|
-| Ввод и X11: `bridge.py`, `app_rules.py`, `layout.py` | `python3 -B test_ibus.py --advanced` |
-| Wayland: `wayland.py` | `python3 -B test_wayland.py` (GNOME), `python3 -B test_wayland.py sway` |
-| Обновления: `updates.py`, `launch.py` | `sh package.sh`, затем `python3 -B test_updates.py dist/AxelKeys-linux-amd64.tar.gz` |
-| Окно: `gui`, `desktop.py` | `python3 -B test_ui.py` |
-
-Напишите систему и версию, рабочий стол, X11 или Wayland, версию IBus.
+`python3 tests/all.py` запустит и живые тесты (`test_ibus.py`, `test_wayland.py`, `test_ui.py` и другие). Им нужны пакеты из [linux/README.md](linux/README.md), Xvfb, а для Wayland GNOME Shell и sway. Напишите систему и версию, рабочий стол, X11 или Wayland, версию IBus.
 
 ## Модели и обучение
 
@@ -121,7 +114,7 @@ Only the author can change `main`; everyone else sends a **pull request**.
 3. The engine uses no more than 100 MB, a correction is no slower than on `main` on the same computer, and an idle program does not load the processor.
 4. You have tried it by hand in a real text field.
 
-**One command:** `python tests/all.py` builds and runs everything: unit tests, `tests/exam.py`, `tests/sets.py` and, on Windows, `tests/load.py`. Paste the summary and both tables into the pull request.
+**One command:** `python tests/all.py` builds and runs everything: unit tests, `tests/exam.py`, `tests/sets.py`, on Windows `tests/load.py`, and on Linux the live typing, window and update tests. Paste the summary and both tables into the pull request.
 
 `dev-*`, `lines-dev`, `lines-devbig` and `lines-clean` in [`tests/sets`](tests/sets) are for finding mistakes; `test-*` and `lines-test` only give the final number, do not tune on them. Do not train on any test sentence or write its words into the rules, and do not change the test files.
 
