@@ -1,6 +1,6 @@
 """Memory and speed of the engine: `python tests/load.py`. Windows only. The engine may take 100 MB at
-most. Speed depends on the computer, so compare it with `main` on the same one:
-`python tests/load.py --bench <bench of main>`."""
+most. Speed differs from processor to processor, so it has no hard limit: keep it as low as you can,
+and to compare, measure `main` on the same computer with `python tests/load.py --bench <bench of main>`."""
 import argparse, os, sys, tempfile
 from pathlib import Path
 

@@ -14,7 +14,7 @@
 
 1. **Ни одно число ни в одном тесте не стало хуже**, чем у `main`, и хотя бы одно стало лучше. Это общий тест и все большие наборы.
 2. **Все тесты проходят:** движок, программа, установщик, а если менялся Linux, то и тесты Linux.
-3. **Память движка не больше 100 МБ**, исправление не медленнее, чем у `main` на том же компьютере, в покое программа не нагружает процессор.
+3. **Программа в фоне занимает не больше 100 МБ оперативной памяти.** Задержку исправления и нагрузку на процессор держите как можно меньше: на разных процессорах числа разные, поэтому жёсткого предела нет, но заметное замедление без пользы не принимается.
 4. **Проверено руками** в настоящем поле ввода.
 
 Для исправления ошибки или изменения интерфейса, где качество не меняется, числа должны остаться теми же.
@@ -111,7 +111,7 @@ Only the author can change `main`; everyone else sends a **pull request**.
 
 1. No number in any test is worse than on `main`, and at least one is better: the exam and all large sets. A bug fix or interface change that does not touch quality keeps the numbers as they are.
 2. All tests pass.
-3. The engine uses no more than 100 MB, a correction is no slower than on `main` on the same computer, and an idle program does not load the processor.
+3. The program takes no more than 100 MB of memory in the background. Keep the delay of a correction and the processor load as low as you can: processors differ, so there is no hard limit, but a noticeable slowdown without a gain is not accepted.
 4. You have tried it by hand in a real text field.
 
 **One command:** `python tests/all.py` builds and runs everything: unit tests, `tests/exam.py`, `tests/sets.py`, on Windows `tests/load.py`, and on Linux the live typing, window and update tests. Paste the summary and both tables into the pull request.
