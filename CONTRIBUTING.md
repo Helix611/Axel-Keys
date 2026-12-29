@@ -73,6 +73,18 @@ python tests/all.py
 - **Номер версии, «Что нового?» и README меняет автор.**
 - **Только код, который вы вправе отдать.** Отправляя pull request, вы соглашаетесь с разделом «Помощь проекту» в [LICENSE](LICENSE). Выпускать из форка свои программы нельзя.
 
+## Меньше кода, больше пользы
+
+Желательно, чтобы правка не только добавляла новое, но и делала программу лучше изнутри:
+
+- **Пишите коротко.** Самое простое решение, которое работает, лучше большого.
+- **Не плодите код.** Перед тем как писать новую функцию, поищите готовую и переиспользуйте её.
+- **Убирайте лишнее:** мёртвый код, повторы и обходные пути, которые больше не нужны.
+- **Переписывайте неудачные участки,** если так они станут понятнее, быстрее или легче для памяти.
+- **Оптимизируйте:** меньше памяти и процессора, быстрее исправление.
+
+Правило приёма при этом то же: ни одно число не хуже. Большую переделку сначала обсудите в [чате разработчиков](https://t.me/+OKs-Pjg9V2E3MmQy) и присылайте кусками.
+
 ## Windows
 
 Windows 10 или 11 (64 бита), Git, [Rust](https://rustup.rs) (stable, MSVC), Visual Studio Build Tools с C++, Python 3.10+. Установщик для проверки: `python train/build_release.py AxelKeysSetup.exe`.
@@ -125,5 +137,6 @@ Only the author can change `main`; everyone else sends a **pull request**.
 - Every new rule has a switch and a line in the settings search, with Russian and English texts.
 - Network access is for updates only. Password fields and terminals are left alone.
 - No programs, packages, archives, secrets or personal data in the repository.
+- Preferably leave the code smaller and better than you found it: the simplest solution that works, reuse before writing new, remove dead and repeated code, rewrite weak parts, save memory and processor time.
 - The author changes the version number, "What's new" and the README.
 - Send only code you have the right to give, see "Helping the project" in [LICENSE](LICENSE). Do not release programs of your own from a fork.
