@@ -6,10 +6,10 @@ const SIG:&[u8;4]=b"AK18";
 const LANG:[UiLang;3]=[UiLang::Auto,UiLang::Ru,UiLang::En];
 const MODE:[DrillMode;9]=[DrillMode::Time,DrillMode::Words,DrillMode::Sayings,DrillMode::Duel,DrillMode::Weak,DrillMode::Rain,DrillMode::Clean,DrillMode::Zen,DrillMode::Custom];
 const BACK:[&str;4]=["","builtin:flat","builtin:gradient","own"];
-fn flags(o:&mut engine::Options)->[&mut bool;18] {
+fn flags(o:&mut engine::Options)->[&mut bool;19] {
     [&mut o.typos,&mut o.layout,&mut o.mixed_layout,&mut o.protect_names,&mut o.names,&mut o.caps_slip,
      &mut o.capitals,&mut o.split,&mut o.yo,&mut o.second_look,&mut o.doubles,&mut o.commas,&mut o.grammar,
-     &mut o.common_short,&mut o.phrases,&mut o.troll,&mut o.hyphens,&mut o.ukrainian]
+     &mut o.common_short,&mut o.phrases,&mut o.troll,&mut o.hyphens,&mut o.ukrainian,&mut o.english_grammar]
 }
 fn drill_flags(d:&mut DrillSet)->[&mut bool;12] {
     [&mut d.signs,&mut d.digits,&mut d.caps,&mut d.text_signs,&mut d.text_caps,&mut d.help,&mut d.shadow,
@@ -49,7 +49,7 @@ fn decode(b:&[u8;432])->io::Result<Settings>{
     d.level=b[186];d.length=b[187].min(2);d.rain_speed=b[188].min(2);d.rain_lives=b[189].clamp(1,10);
     d.dict=b[190].min(4);d.stop=b[191].min(2);d.caret=b[192].min(3);d.font=b[193].min(2);
     s.options.boldness=f(224,0.,1.)?;
-    for (p,&v) in flags(&mut s.options).into_iter().zip(&b[228..246]) {*p=v!=0;}
+    for (p,&v) in flags(&mut s.options).into_iter().zip(&b[228..247]) {*p=v!=0;}
     s.suggest_delay=f(360,0.,3000.)?;s.keys_volume=f(364,0.,1.)?;s.keys_tone=f(368,0.1,3.)?;
     s.keys_length=f(372,0.,2.)?;s.keys_vary=f(376,0.,1.)?;s.hotkey=chord(388);
     s.full_screen=b[400]!=0;s.suggest=b[401]!=0;s.undo_on_backspace=b[402]!=0;s.fix_on_enter=b[403]!=0;s.confirm_fixes=b[404]!=0;
@@ -73,7 +73,7 @@ fn encode(s:&Settings)->[u8;432] {
     b[168..170].copy_from_slice(&d.seconds.to_le_bytes());b[170..172].copy_from_slice(&d.words.to_le_bytes());
     b[172..184].copy_from_slice(&drill_flags(&mut d.clone()).map(|p|*p as u8));
     b[184..194].copy_from_slice(&[d.lang as u8,d.mode as u8,d.level,d.length,d.rain_speed,d.rain_lives,d.dict,d.stop,d.caret,d.font]);
-    b[228..246].copy_from_slice(&flags(&mut s.options.clone()).map(|p|*p as u8));
+    b[228..247].copy_from_slice(&flags(&mut s.options.clone()).map(|p|*p as u8));
     b[400..405].copy_from_slice(&[s.full_screen,s.suggest,s.undo_on_backspace,s.fix_on_enter,s.confirm_fixes].map(u8::from));
     b[407..413].copy_from_slice(&[s.eco,s.sound,s.keys_on,s.keys_raw,s.keys_large,s.paused].map(u8::from));
     b[418..421].copy_from_slice(&[s.accept as u8,s.theme as u8,s.lang as u8]);b[423]=s.undo as u8;b[425]=s.keys_set;

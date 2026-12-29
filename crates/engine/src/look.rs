@@ -18,6 +18,14 @@ pub struct Reading {
     pub features: [f32; FEATURES],
 }
 
+/// `watch` and `watches`, `use` and `used`, `city` and `cities`: two forms of one word. The word after
+/// them fits both about as well, so it is no reason to take one for the other.
+fn same_english_word(a: &str, b: &str) -> bool {
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    matches!(long.strip_prefix(short), Some("s" | "es" | "d" | "ed"))
+        || short.strip_suffix('y').is_some_and(|stem| matches!(long.strip_prefix(stem), Some("ies" | "ied")))
+}
+
 impl Engine {
     /// The readings of the previous word, the one on screen first. Nothing when there is no doubt.
     pub fn readings(&mut self, f: &Field, last: Before, next: &str, me: &Personal, grammar: bool) -> Vec<Reading> {
@@ -234,8 +242,7 @@ impl Engine {
             // A following word often fits both singular and plural equally well.
             if candidate.features[5] < 0.25
                 || candidate.word == fold(last.typed)
-                || candidate.word.strip_suffix('s') == Some(shown.as_str())
-                || shown.strip_suffix('s') == Some(candidate.word.as_str())
+                || same_english_word(&candidate.word, shown)
             {
                 return None;
             }

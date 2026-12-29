@@ -48,7 +48,8 @@ fn live(e:&mut Engine, me:&Personal, feedback:&mut Personal, s:&str)->Option<Val
     let word=v["word"].as_str()?;let before=v["ctx"].as_str()?;
     if before.len()>768 || word.chars().count()>34 || engine::secrets::looks_secret(word){return None}
     let f=Field{before,from_start:v["start"].as_bool()?,troll:false};
-    let o=flags(v["options"].as_str()?)?;
+    let mut o=flags(v["options"].as_str()?)?;
+    o.english_grammar=v["english_grammar"]==true;
     if v["suggest"]==true {return Some(json!(e.complete(&f,word,me,&o)?.rest))}
     if word.is_empty(){return None}
     let last=before.strip_suffix(' ').and_then(|t|t.split_whitespace().next_back())

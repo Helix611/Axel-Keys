@@ -1145,6 +1145,7 @@ fn signs(ui: &mut Ui, k: &mut Card, set: &mut Settings) {
             (tr("Две заглавные", "Two capitals"), "ПРивет → Привет", &mut o.caps_slip),
             (tr("Запятые", "Commas"), tr("Перед но, а, что, если, который", "In Russian text, where certain"), &mut o.commas),
             (tr("Окончания", "Endings"), tr("он приехала → он приехал, ихний → их", "In Russian text"), &mut o.grammar),
+            (tr("Английская грамматика", "English grammar"), tr("В английском тексте: a apple → an apple", "a apple → an apple, their is → there is"), &mut o.english_grammar),
             (tr("Буква ё", "The letter ё"), tr("еще → ещё, зеленый → зелёный", "In Russian text: еще → ещё"), &mut o.yo),
             (tr("Слово дважды", "A word typed twice"), tr("в в магазин → в магазин", "in the the → in the"), &mut o.doubles),
             (tr("Дефисы", "Hyphens"), tr("кто то → кто-то, во первых → во-первых", "In Russian text: кто то → кто-то"), &mut o.hyphens),

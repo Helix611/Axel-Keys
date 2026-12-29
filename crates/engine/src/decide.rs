@@ -49,6 +49,7 @@ pub struct Options {
     pub commas: bool,
     /// `он приехала`, `одеть куртку`, `хочем`.
     pub grammar: bool,
+    pub english_grammar: bool,
     /// The abbreviations that came with the program.
     pub common_short: bool,
     /// Suggest several words at once when they are very likely.
@@ -77,6 +78,7 @@ impl Default for Options {
             doubles: true,
             commas: true,
             grammar: true,
+            english_grammar: false,
             common_short: false,
             phrases: true,
             troll: false,
@@ -1841,7 +1843,15 @@ impl Engine {
         let alone = f.before.split('\n').next_back().is_none_or(|l| l.trim().is_empty());
         // At the start of a line, a short Latin typo can map to a rare Russian
         // form outside the language model. Avoid switching subsequent input on that alone.
-        if alone && !ru && n == 3 && word.chars().all(is_en) && self.vocab.id(&alt_f).is_none() {
+        // The person's own words are never that doubt.
+        if alone
+            && !ru
+            && n == 3
+            && word.chars().all(is_en)
+            && self.vocab.id(&alt_f).is_none()
+            && !me.knows(&alt_f)
+            && self.lists.own(&alt_f).is_none()
+        {
             return None;
         }
         let short = match n {

@@ -1406,9 +1406,11 @@ impl Input {
         if training() {
             // The exercise asks for plain words in no order.
             (options.capitals, options.commas, options.grammar, options.doubles) = (false, false, false, false);
-            (options.names, options.second_look) = (false, false);
+            (options.names, options.second_look, options.english_grammar) = (false, false, false);
         }
-        let own = self.kept.contains(&bare(chunk));
+        // A refused article is remembered as the pair it was: `a apple`.
+        let own = self.kept.contains(&bare(chunk))
+            || last.is_some_and(|l| self.kept.contains(&bare(&format!("{} {chunk}", l.shown))));
         let fix = if own {
             None
         } else if eco {

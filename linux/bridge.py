@@ -98,6 +98,7 @@ class Channel:
         self.full_screen=bool(raw[400])
         self.spaces=raw[7];self.layout_key=raw[11]
         self.caps_hotkey=(raw[18],raw[20]) if raw[16] else None
+        self.options["english_grammar"]=bool(raw[246])
         self.options.update(zip(OPTIONS,map(bool,raw[228:246])))
         self.options.update(boldness=round(struct.unpack_from('f',raw,224)[0]*100),
             delay=round(struct.unpack_from('f',raw,360)[0]),suggest=bool(raw[401]),
@@ -164,7 +165,8 @@ class Channel:
                 if self.request(dict(lists=self.lists)) is not True:return None
                 self.sync_lists=False
             value=self.request(dict(ctx=context.replace('\r','\n'),word=word,suggest=suggest,
-                options=config(self.options),start=start,previous=previous))
+                options=config(self.options),start=start,previous=previous,
+                english_grammar=self.options.get("english_grammar",False)))
             if suggest:
                 if isinstance(value,str) and value and len(value)<=56 and RESULT.fullmatch(word+value) and not self.banned(word+value):return value
                 return None

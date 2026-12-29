@@ -624,3 +624,40 @@ fn english_second_look() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires the release language model"]
+fn english_grammar_is_optional() {
+    let mut e = engine();
+    let me = Personal::default();
+    for (prev, next, expected) in [
+        ("A", "hour", "An hour"),
+        ("An", "university", "A university"),
+        ("Your", "probably", "Your probably"),
+        ("Their", "is", "There is"),
+        ("There", "parents", "There parents"),
+        ("Their", "already", "Their already"),
+        ("They're", "friends", "They're friends"),
+        ("Your", "answer", "Your answer"),
+        ("An", "hour", "An hour"),
+        ("There", "already", "There already"),
+    ] {
+        for enabled in [false, true] {
+            let options = Options { english_grammar: enabled, ..Options::default() };
+            let before = format!("{prev} ");
+            let field = Field { before: &before, from_start: true, troll: false };
+            let last = Some(Before { typed: prev, shown: prev });
+            let mut out = before.clone();
+            if let Some(fix) = e.finish_word(&field, last, next, &me, &options) {
+                for _ in 0..fix.back {
+                    out.pop().unwrap();
+                }
+                out.push_str(&fix.text);
+            } else {
+                out.push_str(next);
+            }
+            let original = format!("{before}{next}");
+            assert_eq!(out, if enabled { expected } else { &original });
+        }
+    }
+}
