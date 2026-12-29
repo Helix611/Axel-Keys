@@ -9,6 +9,7 @@ ap.add_argument("--hours", type=float, default=3)
 ap.add_argument("--steps", type=int, default=0)
 ap.add_argument("--d", type=int, default=256); ap.add_argument("--layers", type=int, default=4)
 ap.add_argument("--heads", type=int, default=4); ap.add_argument("--ff", type=int)
+ap.add_argument("--kv-heads", type=int, help="KV heads for --swiglu-rope (default 2, or infer from --start)")
 ap.add_argument("--swiglu-rope", action="store_true", help="experimental PyTorch model with SwiGLU, RoPE and RMSNorm (no Rust export)")
 ap.add_argument("--batch", type=int, default=160); ap.add_argument("--ctx", type=int, default=64)
 ap.add_argument("--lr", type=float, default=2e-3); ap.add_argument("--neg", type=int, default=4096)
@@ -25,6 +26,8 @@ a = ap.parse_args()
 if a.swiglu_rope:
     from model_rope import WordLM
 else:
+    if a.kv_heads is not None:
+        ap.error("--kv-heads requires --swiglu-rope")
     from model import WordLM
 if a.ff is None:
     a.ff = 512 if a.swiglu_rope else 768
@@ -95,11 +98,23 @@ def batch():
     return torch.from_numpy(out).pin_memory().to(dev, non_blocking=True)
 
 
-model = WordLM(V, a.d, a.layers, a.heads, a.ff, a.ctx).to(dev)
+options = {}
 if a.start:
     ck = torch.load(a.start, map_location="cpu")
     if ("rope_theta" in ck["cfg"]) != a.swiglu_rope:
         ap.error("checkpoint architecture does not match --swiglu-rope setting")
+    if a.swiglu_rope:
+        cfg = ck["cfg"]
+        # Earlier RoPE checkpoints used one KV head per query head.
+        saved_kv = cfg.get("kv_heads", cfg["heads"])
+        if a.heads != cfg["heads"] or a.kv_heads not in (None, saved_kv):
+            ap.error("attention heads do not match the checkpoint")
+        a.kv_heads = saved_kv
+        options["rope_theta"] = cfg["rope_theta"]
+if a.swiglu_rope and a.kv_heads is not None:
+    options["kv_heads"] = a.kv_heads
+model = WordLM(V, a.d, a.layers, a.heads, a.ff, a.ctx, **options).to(dev)
+if a.start:
     old = ck["model"]
     n = old["emb.weight"].shape[0]
     with torch.no_grad():

@@ -8,20 +8,25 @@ def rotary(x, cos, sin):
 
 
 class Block(nn.Module):
-    def __init__(self, d, h, ff):
+    def __init__(self, d, h, ff, kv_heads):
         super().__init__()
-        self.h = h
+        self.h, self.kv_heads = h, kv_heads
+        self.kv_dim = d // h * kv_heads
         self.n1, self.n2 = nn.RMSNorm(d, eps=1e-5), nn.RMSNorm(d, eps=1e-5)
-        self.qkv = nn.Linear(d, 3 * d, bias=False)
+        self.qkv = nn.Linear(d, d + 2 * self.kv_dim, bias=False)
         self.out = nn.Linear(d, d, bias=False)
         self.gate_up = nn.Linear(d, 2 * ff, bias=False)
         self.down = nn.Linear(ff, d, bias=False)
 
     def forward(self, x, drop, cos, sin):
         B, T, D = x.shape
-        q, k, v = self.qkv(self.n1(x)).view(B, T, 3, self.h, D // self.h).permute(2, 0, 3, 1, 4)
+        q, k, v = self.qkv(self.n1(x)).split((D, self.kv_dim, self.kv_dim), dim=-1)
+        hd = D // self.h
+        q = q.view(B, T, self.h, hd).transpose(1, 2)
+        k = k.view(B, T, self.kv_heads, hd).transpose(1, 2)
+        v = v.view(B, T, self.kv_heads, hd).transpose(1, 2)
         q, k = rotary(q, cos, sin), rotary(k, cos, sin)
-        a = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        a = F.scaled_dot_product_attention(q, k, v, is_causal=True, enable_gqa=self.kv_heads != self.h)
         x = x + F.dropout(self.out(a.transpose(1, 2).reshape(B, T, D)), drop, self.training)
         gate, up = self.gate_up(self.n2(x)).chunk(2, dim=-1)
         return x + F.dropout(self.down(F.silu(gate) * up), drop, self.training)
@@ -30,13 +35,15 @@ class Block(nn.Module):
 class WordLM(nn.Module):
     """Word-level causal transformer with tied input and output vectors."""
 
-    def __init__(self, vocab, d=256, layers=4, heads=4, ff=512, ctx=64, rope_theta=10000.0):
+    def __init__(self, vocab, d=256, layers=4, heads=4, ff=512, ctx=64, rope_theta=10000.0, kv_heads=2):
         super().__init__()
         if heads <= 0 or d <= 0 or d % (2 * heads):
             raise ValueError("RoPE requires an even integer head dimension")
+        if kv_heads <= 0 or heads % kv_heads:
+            raise ValueError("kv_heads must be a positive divisor of heads")
         if ctx <= 0 or rope_theta <= 0:
             raise ValueError("ctx and rope_theta must be positive")
-        self.cfg = dict(vocab=vocab, d=d, layers=layers, heads=heads, ff=ff, ctx=ctx, rope_theta=rope_theta)
+        self.cfg = dict(vocab=vocab, d=d, layers=layers, heads=heads, ff=ff, ctx=ctx, rope_theta=rope_theta, kv_heads=kv_heads)
         self.emb = nn.Embedding(vocab, d)
         # Shared across layers. Rebuild from cfg on load.
         hd = d // heads
@@ -45,7 +52,7 @@ class WordLM(nn.Module):
         self.register_buffer("cos", angles.cos(), persistent=False)
         self.register_buffer("sin", angles.sin(), persistent=False)
         self.bias = nn.Parameter(torch.zeros(vocab))
-        self.blocks = nn.ModuleList(Block(d, heads, ff) for _ in range(layers))
+        self.blocks = nn.ModuleList(Block(d, heads, ff, kv_heads) for _ in range(layers))
         self.norm = nn.RMSNorm(d, eps=1e-5)
         nn.init.normal_(self.emb.weight, std=d ** -0.5)
         for b in self.blocks:

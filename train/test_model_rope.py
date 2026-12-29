@@ -36,6 +36,37 @@ class ModelTests(unittest.TestCase):
         ref = torch.view_as_real(z * torch.polar(torch.ones_like(angles), angles)).flatten(-2)
         torch.testing.assert_close(rotary(x, m.cos, m.sin), ref)
 
+    def test_gqa_reference(self):
+        m = self.m
+        b = m.blocks[0]
+        self.assertEqual((b.h, b.kv_heads, b.qkv.out_features), (4, 2, 64))
+        x = torch.randn(2, 32, 32, requires_grad=True)
+        actual = b(x, 0, m.cos, m.sin)
+        q, k, v = b.qkv(b.n1(x)).split((32, 16, 16), -1)
+        q = rotary(q.view(2, 32, 4, 8).transpose(1, 2), m.cos, m.sin)
+        k = rotary(k.view(2, 32, 2, 8).transpose(1, 2), m.cos, m.sin)
+        v = v.view(2, 32, 2, 8).transpose(1, 2)
+        a = F.scaled_dot_product_attention(
+            q, k.repeat_interleave(2, 1), v.repeat_interleave(2, 1), is_causal=True
+        )
+        h = x + b.out(a.transpose(1, 2).reshape_as(x))
+        gate, up = b.gate_up(b.n2(h)).chunk(2, -1)
+        ref = h + b.down(F.silu(gate) * up)
+        torch.testing.assert_close(actual, ref)
+        grad = torch.randn_like(x)
+        params = (x, b.qkv.weight)
+        torch.testing.assert_close(torch.autograd.grad(actual, params, grad),
+                                   torch.autograd.grad(ref, params, grad), atol=1e-5, rtol=1e-4)
+
+    def test_head_counts(self):
+        for kv in (0, 3, 5):
+            with self.assertRaises(ValueError):
+                WordLM(64, heads=4, kv_heads=kv)
+        for kv in (1, 2, 4):
+            m = WordLM(64, d=32, layers=1, heads=4, kv_heads=kv)
+            self.assertEqual(m.blocks[0].qkv.out_features, 32 + 16 * kv)
+            self.assertEqual(m(self.x).shape, (3, 19, 32))
+
     def test_swiglu(self):
         b = self.m.blocks[0]
         torch.nn.init.zeros_(b.out.weight)
