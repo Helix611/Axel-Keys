@@ -1839,6 +1839,11 @@ impl Engine {
             p.unk + self.vocab.spelling(&typed_f) - 4.0
         };
         let alone = f.before.split('\n').next_back().is_none_or(|l| l.trim().is_empty());
+        // At the start of a line, a short Latin typo can map to a rare Russian
+        // form outside the language model. Avoid switching subsequent input on that alone.
+        if alone && !ru && n == 3 && word.chars().all(is_en) && self.vocab.id(&alt_f).is_none() {
+            return None;
+        }
         let short = match n {
             1 => 4.0 + if alone { 100.0 } else { 0.0 },
             2 => (if along { 0.5 } else { 2.0 }) + if alone { 3.0 } else { 0.0 },
