@@ -1,6 +1,6 @@
 {
- "version": "1.9.4",
- "score": 84.96,
+ "version": "1.9.5",
+ "score": 85.29,
  "sections": {
   "ru one slip": [
    290,
@@ -19,15 +19,15 @@
    244
   ],
   "en one slip": [
-   127,
+   130,
    134
   ],
   "en two slips": [
-   114,
+   115,
    129
   ],
   "en short word": [
-   123,
+   124,
    131
   ],
   "wrong layout": [
@@ -60,7 +60,7 @@
   ]
  },
  "tasks": 3352,
- "right": 3019,
- "wrong changes": 91,
+ "right": 3024,
+ "wrong changes": 85,
  "spoiled words": 16
 }
