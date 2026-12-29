@@ -13,6 +13,16 @@ struct Version {
 /// The newest first.
 const ALL: &[Version] = &[
     Version {
+        number: "1.9.5",
+        added: &[
+            ("Настройка «Английская грамматика» на вкладке «Исправление»: a apple → an apple, their is → there is. По умолчанию выключена", "An English grammar setting on the Correction tab: a apple → an apple, their is → there is. Off by default"),
+        ],
+        fixed: &[
+            ("Английская опечатка перепроверяется по следующему слову: saing money → saving money", "An English slip is read again after the next word: saing money → saving money"),
+            ("Реже зря меняет раскладку по трём буквам в начале строки", "Fewer needless layout switches on three letters at the start of a line"),
+        ],
+    },
+    Version {
         number: "1.9.4",
         added: &[
             ("Работает с Atoll: островок вверху экрана показывает, что слово исправлено. Atoll ставится отдельно", "Works with Atoll: the island at the top of the screen shows that a word was corrected. Atoll is installed separately"),
