@@ -41,22 +41,48 @@ class ModelTests(unittest.TestCase):
         b = m.blocks[0]
         self.assertEqual((b.h, b.kv_heads, b.qkv.out_features), (4, 2, 64))
         x = torch.randn(2, 32, 32, requires_grad=True)
+        with torch.no_grad():
+            b.q_norm.weight.uniform_(.5, 1.5)
+            b.k_norm.weight.uniform_(.5, 1.5)
+            b.attn_scale.fill_(.7)
+            b.ffn_scale.fill_(1.3)
         actual = b(x, 0, m.cos, m.sin)
         q, k, v = b.qkv(b.n1(x)).split((32, 16, 16), -1)
-        q = rotary(q.view(2, 32, 4, 8).transpose(1, 2), m.cos, m.sin)
-        k = rotary(k.view(2, 32, 2, 8).transpose(1, 2), m.cos, m.sin)
+        def normalized(t, weight):
+            t = t.view(2, 32, -1, 8).transpose(1, 2)
+            return t * torch.rsqrt(t.square().mean(-1, keepdim=True) + 1e-5) * weight
+
+        q = rotary(normalized(q, b.q_norm.weight), m.cos, m.sin)
+        k = rotary(normalized(k, b.k_norm.weight), m.cos, m.sin)
         v = v.view(2, 32, 2, 8).transpose(1, 2)
         a = F.scaled_dot_product_attention(
             q, k.repeat_interleave(2, 1), v.repeat_interleave(2, 1), is_causal=True
         )
-        h = x + b.out(a.transpose(1, 2).reshape_as(x))
+        h = x + b.attn_scale * b.out(a.transpose(1, 2).reshape_as(x))
         gate, up = b.gate_up(b.n2(h)).chunk(2, -1)
-        ref = h + b.down(F.silu(gate) * up)
+        ref = h + b.ffn_scale * b.down(F.silu(gate) * up)
         torch.testing.assert_close(actual, ref)
         grad = torch.randn_like(x)
-        params = (x, b.qkv.weight)
+        params = (x, b.qkv.weight, b.q_norm.weight, b.k_norm.weight, b.attn_scale, b.ffn_scale)
         torch.testing.assert_close(torch.autograd.grad(actual, params, grad),
                                    torch.autograd.grad(ref, params, grad), atol=1e-5, rtol=1e-4)
+
+    def test_residual_identity(self):
+        m = self.m
+        b = m.blocks[0]
+        self.assertEqual((b.attn_scale.item(), b.ffn_scale.item()), (1., 1.))
+        with torch.no_grad():
+            b.attn_scale.zero_()
+            b.ffn_scale.zero_()
+        x = torch.randn(2, 32, 32, requires_grad=True)
+        y = b(x, 0, m.cos, m.sin)
+        torch.testing.assert_close(y, x)
+        torch.testing.assert_close(torch.autograd.grad(y.sum(), x)[0], torch.ones_like(x))
+
+    def test_disable_qk_norm(self):
+        m = WordLM(**dict(self.m.cfg, qk_norm=False))
+        self.assertFalse(any("_norm.weight" in key for key in m.state_dict()))
+        self.assertEqual(m(self.x).shape, (3, 19, 32))
 
     def test_head_counts(self):
         for kv in (0, 3, 5):

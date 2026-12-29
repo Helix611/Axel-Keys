@@ -10,6 +10,8 @@ ap.add_argument("--steps", type=int, default=0)
 ap.add_argument("--d", type=int, default=256); ap.add_argument("--layers", type=int, default=4)
 ap.add_argument("--heads", type=int, default=4); ap.add_argument("--ff", type=int)
 ap.add_argument("--kv-heads", type=int, help="KV heads for --swiglu-rope (default 2, or infer from --start)")
+ap.add_argument("--qk-norm", action=argparse.BooleanOptionalAction, default=None,
+                help="per-head Q/K RMSNorm for --swiglu-rope (on for new models, inferred for --start)")
 ap.add_argument("--swiglu-rope", action="store_true", help="experimental PyTorch model with SwiGLU, RoPE and RMSNorm (no Rust export)")
 ap.add_argument("--batch", type=int, default=160); ap.add_argument("--ctx", type=int, default=64)
 ap.add_argument("--lr", type=float, default=2e-3); ap.add_argument("--neg", type=int, default=4096)
@@ -26,6 +28,8 @@ a = ap.parse_args()
 if a.swiglu_rope:
     from model_rope import WordLM
 else:
+    if a.qk_norm is not None:
+        ap.error("--qk-norm and --no-qk-norm require --swiglu-rope")
     if a.kv_heads is not None:
         ap.error("--kv-heads requires --swiglu-rope")
     from model import WordLM
@@ -111,6 +115,10 @@ if a.start:
             ap.error("attention heads do not match the checkpoint")
         a.kv_heads = saved_kv
         options["rope_theta"] = cfg["rope_theta"]
+        if a.qk_norm is None:
+            a.qk_norm = cfg.get("qk_norm", False)
+if a.swiglu_rope and a.qk_norm is not None:
+    options["qk_norm"] = a.qk_norm
 if a.swiglu_rope and a.kv_heads is not None:
     options["kv_heads"] = a.kv_heads
 model = WordLM(V, a.d, a.layers, a.heads, a.ff, a.ctx, **options).to(dev)
