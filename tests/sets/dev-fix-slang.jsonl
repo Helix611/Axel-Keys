@@ -1,0 +1,327 @@
+{"id": "slang:0", "task": "fix", "context": "ну это кринжово ", "truth": "кринжово", "typed": "кринжово", "kind": ""}
+{"id": "slang:1", "task": "fix", "context": "я вчера вайбово ", "truth": "вайбово", "typed": "вайбово", "kind": ""}
+{"id": "slang:2", "task": "fix", "context": "а где рофлан ", "truth": "рофлан", "typed": "рофлан", "kind": ""}
+{"id": "slang:3", "task": "fix", "context": "бля это имба ", "truth": "имба", "typed": "имба", "kind": ""}
+{"id": "slang:4", "task": "fix", "context": "короче имбовый ", "truth": "имбовый", "typed": "имбовый", "kind": ""}
+{"id": "slang:5", "task": "fix", "context": "ну это нерфнули ", "truth": "нерфнули", "typed": "нерфнули", "kind": ""}
+{"id": "slang:6", "task": "fix", "context": "я вчера бафнули ", "truth": "бафнули", "typed": "бафнули", "kind": ""}
+{"id": "slang:7", "task": "fix", "context": "а где лоускилл ", "truth": "лоускилл", "typed": "лоускилл", "kind": ""}
+{"id": "slang:8", "task": "fix", "context": "бля это хайскилл ", "truth": "хайскилл", "typed": "хайскилл", "kind": ""}
+{"id": "slang:9", "task": "fix", "context": "короче тиммейт ", "truth": "тиммейт", "typed": "тиммейт", "kind": ""}
+{"id": "slang:10", "task": "fix", "context": "ну это тиммейты ", "truth": "тиммейты", "typed": "тиммейты", "kind": ""}
+{"id": "slang:11", "task": "fix", "context": "я вчера катка ", "truth": "катка", "typed": "катка", "kind": ""}
+{"id": "slang:12", "task": "fix", "context": "а где каточка ", "truth": "каточка", "typed": "каточка", "kind": ""}
+{"id": "slang:13", "task": "fix", "context": "бля это фармить ", "truth": "фармить", "typed": "фармить", "kind": ""}
+{"id": "slang:14", "task": "fix", "context": "короче фармлю ", "truth": "фармлю", "typed": "фармлю", "kind": ""}
+{"id": "slang:15", "task": "fix", "context": "ну это лутать ", "truth": "лутать", "typed": "лутать", "kind": ""}
+{"id": "slang:16", "task": "fix", "context": "я вчера залутал ", "truth": "залутал", "typed": "залутал", "kind": ""}
+{"id": "slang:17", "task": "fix", "context": "а где читерит ", "truth": "читерит", "typed": "читерит", "kind": ""}
+{"id": "slang:18", "task": "fix", "context": "бля это байтит ", "truth": "байтит", "typed": "байтит", "kind": ""}
+{"id": "slang:19", "task": "fix", "context": "короче байтить ", "truth": "байтить", "typed": "байтить", "kind": ""}
+{"id": "slang:20", "task": "fix", "context": "ну это задоначил ", "truth": "задоначил", "typed": "задоначил", "kind": ""}
+{"id": "slang:21", "task": "fix", "context": "я вчера донатить ", "truth": "донатить", "typed": "донатить", "kind": ""}
+{"id": "slang:22", "task": "fix", "context": "а где чиллить ", "truth": "чиллить", "typed": "чиллить", "kind": ""}
+{"id": "slang:23", "task": "fix", "context": "бля это чиллю ", "truth": "чиллю", "typed": "чиллю", "kind": ""}
+{"id": "slang:24", "task": "fix", "context": "короче флексить ", "truth": "флексить", "typed": "флексить", "kind": ""}
+{"id": "slang:25", "task": "fix", "context": "ну это флексит ", "truth": "флексит", "typed": "флексит", "kind": ""}
+{"id": "slang:26", "task": "fix", "context": "я вчера пруфы ", "truth": "пруфы", "typed": "пруфы", "kind": ""}
+{"id": "slang:27", "task": "fix", "context": "а где пруфани ", "truth": "пруфани", "typed": "пруфани", "kind": ""}
+{"id": "slang:28", "task": "fix", "context": "бля это зашквар ", "truth": "зашквар", "typed": "зашквар", "kind": ""}
+{"id": "slang:29", "task": "fix", "context": "короче душнила ", "truth": "душнила", "typed": "душнила", "kind": ""}
+{"id": "slang:30", "task": "fix", "context": "ну это душно ", "truth": "душно", "typed": "душно", "kind": ""}
+{"id": "slang:31", "task": "fix", "context": "я вчера скуф ", "truth": "скуф", "typed": "скуф", "kind": ""}
+{"id": "slang:32", "task": "fix", "context": "а где скуфы ", "truth": "скуфы", "typed": "скуфы", "kind": ""}
+{"id": "slang:33", "task": "fix", "context": "бля это альтушка ", "truth": "альтушка", "typed": "альтушка", "kind": ""}
+{"id": "slang:34", "task": "fix", "context": "короче тюбик ", "truth": "тюбик", "typed": "тюбик", "kind": ""}
+{"id": "slang:35", "task": "fix", "context": "ну это чилловый ", "truth": "чилловый", "typed": "чилловый", "kind": ""}
+{"id": "slang:36", "task": "fix", "context": "я вчера дропнул ", "truth": "дропнул", "typed": "дропнул", "kind": ""}
+{"id": "slang:37", "task": "fix", "context": "а где дропнуть ", "truth": "дропнуть", "typed": "дропнуть", "kind": ""}
+{"id": "slang:38", "task": "fix", "context": "бля это забайтил ", "truth": "забайтил", "typed": "забайтил", "kind": ""}
+{"id": "slang:39", "task": "fix", "context": "короче агрится ", "truth": "агрится", "typed": "агрится", "kind": ""}
+{"id": "slang:40", "task": "fix", "context": "ну это агриться ", "truth": "агриться", "typed": "агриться", "kind": ""}
+{"id": "slang:41", "task": "fix", "context": "я вчера рашить ", "truth": "рашить", "typed": "рашить", "kind": ""}
+{"id": "slang:42", "task": "fix", "context": "а где рашим ", "truth": "рашим", "typed": "рашим", "kind": ""}
+{"id": "slang:43", "task": "fix", "context": "бля это пикнул ", "truth": "пикнул", "typed": "пикнул", "kind": ""}
+{"id": "slang:44", "task": "fix", "context": "короче пикни ", "truth": "пикни", "typed": "пикни", "kind": ""}
+{"id": "slang:45", "task": "fix", "context": "ну это мейн ", "truth": "мейн", "typed": "мейн", "kind": ""}
+{"id": "slang:46", "task": "fix", "context": "я вчера мейню ", "truth": "мейню", "typed": "мейню", "kind": ""}
+{"id": "slang:47", "task": "fix", "context": "а где ганкать ", "truth": "ганкать", "typed": "ганкать", "kind": ""}
+{"id": "slang:48", "task": "fix", "context": "бля это ганкни ", "truth": "ганкни", "typed": "ганкни", "kind": ""}
+{"id": "slang:49", "task": "fix", "context": "короче кемперит ", "truth": "кемперит", "typed": "кемперит", "kind": ""}
+{"id": "slang:50", "task": "fix", "context": "ну это сквад ", "truth": "сквад", "typed": "сквад", "kind": ""}
+{"id": "slang:51", "task": "fix", "context": "я вчера сквиртл ", "truth": "сквиртл", "typed": "сквиртл", "kind": ""}
+{"id": "slang:52", "task": "fix", "context": "а где дискорд ", "truth": "дискорд", "typed": "дискорд", "kind": ""}
+{"id": "slang:53", "task": "fix", "context": "бля это дискордик ", "truth": "дискордик", "typed": "дискордик", "kind": ""}
+{"id": "slang:54", "task": "fix", "context": "короче твич ", "truth": "твич", "typed": "твич", "kind": ""}
+{"id": "slang:55", "task": "fix", "context": "ну это твичер ", "truth": "твичер", "typed": "твичер", "kind": ""}
+{"id": "slang:56", "task": "fix", "context": "я вчера ютубер ", "truth": "ютубер", "typed": "ютубер", "kind": ""}
+{"id": "slang:57", "task": "fix", "context": "а где тиктокер ", "truth": "тиктокер", "typed": "тиктокер", "kind": ""}
+{"id": "slang:58", "task": "fix", "context": "бля это тикток ", "truth": "тикток", "typed": "тикток", "kind": ""}
+{"id": "slang:59", "task": "fix", "context": "короче инста ", "truth": "инста", "typed": "инста", "kind": ""}
+{"id": "slang:60", "task": "fix", "context": "ну это телега ", "truth": "телега", "typed": "телега", "kind": ""}
+{"id": "slang:61", "task": "fix", "context": "я вчера телеграмчик ", "truth": "телеграмчик", "typed": "телеграмчик", "kind": ""}
+{"id": "slang:62", "task": "fix", "context": "а где вацап ", "truth": "вацап", "typed": "вацап", "kind": ""}
+{"id": "slang:63", "task": "fix", "context": "бля это ватсапп ", "truth": "ватсапп", "typed": "ватсапп", "kind": ""}
+{"id": "slang:64", "task": "fix", "context": "короче стим ", "truth": "стим", "typed": "стим", "kind": ""}
+{"id": "slang:65", "task": "fix", "context": "ну это стиме ", "truth": "стиме", "typed": "стиме", "kind": ""}
+{"id": "slang:66", "task": "fix", "context": "я вчера фортнайт ", "truth": "фортнайт", "typed": "фортнайт", "kind": ""}
+{"id": "slang:67", "task": "fix", "context": "а где валорант ", "truth": "валорант", "typed": "валорант", "kind": ""}
+{"id": "slang:68", "task": "fix", "context": "бля это дотка ", "truth": "дотка", "typed": "дотка", "kind": ""}
+{"id": "slang:69", "task": "fix", "context": "короче дотер ", "truth": "дотер", "typed": "дотер", "kind": ""}
+{"id": "slang:70", "task": "fix", "context": "ну это доту ", "truth": "доту", "typed": "доту", "kind": ""}
+{"id": "slang:71", "task": "fix", "context": "я вчера роблокс ", "truth": "роблокс", "typed": "роблокс", "kind": ""}
+{"id": "slang:72", "task": "fix", "context": "а где майн ", "truth": "майн", "typed": "майн", "kind": ""}
+{"id": "slang:73", "task": "fix", "context": "бля это геншин ", "truth": "геншин", "typed": "геншин", "kind": ""}
+{"id": "slang:74", "task": "fix", "context": "короче гта ", "truth": "гта", "typed": "гта", "kind": ""}
+{"id": "slang:75", "task": "fix", "context": "ну это самп ", "truth": "самп", "typed": "самп", "kind": ""}
+{"id": "slang:76", "task": "fix", "context": "я вчера скайрим ", "truth": "скайрим", "typed": "скайрим", "kind": ""}
+{"id": "slang:77", "task": "fix", "context": "а где ведьмак ", "truth": "ведьмак", "typed": "ведьмак", "kind": ""}
+{"id": "slang:78", "task": "fix", "context": "бля это валакас ", "truth": "валакас", "typed": "валакас", "kind": ""}
+{"id": "slang:79", "task": "fix", "context": "короче папич ", "truth": "папич", "typed": "папич", "kind": ""}
+{"id": "slang:80", "task": "fix", "context": "ну это бустер ", "truth": "бустер", "typed": "бустер", "kind": ""}
+{"id": "slang:81", "task": "fix", "context": "я вчера братишкин ", "truth": "братишкин", "typed": "братишкин", "kind": ""}
+{"id": "slang:82", "task": "fix", "context": "а где эвелон ", "truth": "эвелон", "typed": "эвелон", "kind": ""}
+{"id": "slang:83", "task": "fix", "context": "бля это хесус ", "truth": "хесус", "typed": "хесус", "kind": ""}
+{"id": "slang:84", "task": "fix", "context": "короче шадоукек ", "truth": "шадоукек", "typed": "шадоукек", "kind": ""}
+{"id": "slang:85", "task": "fix", "context": "ну это некоглай ", "truth": "некоглай", "typed": "некоглай", "kind": ""}
+{"id": "slang:86", "task": "fix", "context": "я вчера мелстрой ", "truth": "мелстрой", "typed": "мелстрой", "kind": ""}
+{"id": "slang:87", "task": "fix", "context": "а где литвин ", "truth": "литвин", "typed": "литвин", "kind": ""}
+{"id": "slang:88", "task": "fix", "context": "бля это хардкорщик ", "truth": "хардкорщик", "typed": "хардкорщик", "kind": ""}
+{"id": "slang:89", "task": "fix", "context": "короче гитхаб ", "truth": "гитхаб", "typed": "гитхаб", "kind": ""}
+{"id": "slang:90", "task": "fix", "context": "ну это питон ", "truth": "питон", "typed": "питон", "kind": ""}
+{"id": "slang:91", "task": "fix", "context": "я вчера джаваскрипт ", "truth": "джаваскрипт", "typed": "джаваскрипт", "kind": ""}
+{"id": "slang:92", "task": "fix", "context": "а где фронтендер ", "truth": "фронтендер", "typed": "фронтендер", "kind": ""}
+{"id": "slang:93", "task": "fix", "context": "бля это бекендер ", "truth": "бекендер", "typed": "бекендер", "kind": ""}
+{"id": "slang:94", "task": "fix", "context": "короче деплой ", "truth": "деплой", "typed": "деплой", "kind": ""}
+{"id": "slang:95", "task": "fix", "context": "ну это задеплоить ", "truth": "задеплоить", "typed": "задеплоить", "kind": ""}
+{"id": "slang:96", "task": "fix", "context": "я вчера запушить ", "truth": "запушить", "typed": "запушить", "kind": ""}
+{"id": "slang:97", "task": "fix", "context": "а где закоммитить ", "truth": "закоммитить", "typed": "закоммитить", "kind": ""}
+{"id": "slang:98", "task": "fix", "context": "бля это мержить ", "truth": "мержить", "typed": "мержить", "kind": ""}
+{"id": "slang:99", "task": "fix", "context": "короче смержить ", "truth": "смержить", "typed": "смержить", "kind": ""}
+{"id": "slang:100", "task": "fix", "context": "ну это дебажить ", "truth": "дебажить", "typed": "дебажить", "kind": ""}
+{"id": "slang:101", "task": "fix", "context": "я вчера рефакторить ", "truth": "рефакторить", "typed": "рефакторить", "kind": ""}
+{"id": "slang:102", "task": "fix", "context": "а где нейронка ", "truth": "нейронка", "typed": "нейронка", "kind": ""}
+{"id": "slang:103", "task": "fix", "context": "бля это нейронки ", "truth": "нейронки", "typed": "нейронки", "kind": ""}
+{"id": "slang:104", "task": "fix", "context": "короче промпт ", "truth": "промпт", "typed": "промпт", "kind": ""}
+{"id": "slang:105", "task": "fix", "context": "ну это промпты ", "truth": "промпты", "typed": "промпты", "kind": ""}
+{"id": "slang:106", "task": "fix", "context": "я вчера чатгпт ", "truth": "чатгпт", "typed": "чатгпт", "kind": ""}
+{"id": "slang:107", "task": "fix", "context": "а где вайбкодинг ", "truth": "вайбкодинг", "typed": "вайбкодинг", "kind": ""}
+{"id": "slang:108", "task": "fix", "context": "бля это айтишник ", "truth": "айтишник", "typed": "айтишник", "kind": ""}
+{"id": "slang:109", "task": "fix", "context": "короче айтишка ", "truth": "айтишка", "typed": "айтишка", "kind": ""}
+{"id": "slang:110", "task": "fix", "context": "ну это джун ", "truth": "джун", "typed": "джун", "kind": ""}
+{"id": "slang:111", "task": "fix", "context": "я вчера мидл ", "truth": "мидл", "typed": "мидл", "kind": ""}
+{"id": "slang:112", "task": "fix", "context": "а где сеньор ", "truth": "сеньор", "typed": "сеньор", "kind": ""}
+{"id": "slang:113", "task": "fix", "context": "бля это тимлид ", "truth": "тимлид", "typed": "тимлид", "kind": ""}
+{"id": "slang:114", "task": "fix", "context": "короче созвон ", "truth": "созвон", "typed": "созвон", "kind": ""}
+{"id": "slang:115", "task": "fix", "context": "ну это созвончик ", "truth": "созвончик", "typed": "созвончик", "kind": ""}
+{"id": "slang:116", "task": "fix", "context": "я вчера асап ", "truth": "асап", "typed": "асап", "kind": ""}
+{"id": "slang:117", "task": "fix", "context": "а где фиксануть ", "truth": "фиксануть", "typed": "фиксануть", "kind": ""}
+{"id": "slang:118", "task": "fix", "context": "бля это фиксанул ", "truth": "фиксанул", "typed": "фиксанул", "kind": ""}
+{"id": "slang:119", "task": "fix", "context": "короче апнул ", "truth": "апнул", "typed": "апнул", "kind": ""}
+{"id": "slang:120", "task": "fix", "context": "ну это апнуть ", "truth": "апнуть", "typed": "апнуть", "kind": ""}
+{"id": "slang:121", "task": "fix", "context": "я вчера чекни ", "truth": "чекни", "typed": "чекни", "kind": ""}
+{"id": "slang:122", "task": "fix", "context": "а где чекнул ", "truth": "чекнул", "typed": "чекнул", "kind": ""}
+{"id": "slang:123", "task": "fix", "context": "бля это чекнуть ", "truth": "чекнуть", "typed": "чекнуть", "kind": ""}
+{"id": "slang:124", "task": "fix", "context": "короче скинь ", "truth": "скинь", "typed": "скинь", "kind": ""}
+{"id": "slang:125", "task": "fix", "context": "ну это скинул ", "truth": "скинул", "typed": "скинул", "kind": ""}
+{"id": "slang:126", "task": "fix", "context": "я вчера пж ", "truth": "пж", "typed": "пж", "kind": ""}
+{"id": "slang:127", "task": "fix", "context": "а где плиз ", "truth": "плиз", "typed": "плиз", "kind": ""}
+{"id": "slang:128", "task": "fix", "context": "бля это спс ", "truth": "спс", "typed": "спс", "kind": ""}
+{"id": "slang:129", "task": "fix", "context": "короче ладн ", "truth": "ладн", "typed": "ладн", "kind": ""}
+{"id": "slang:130", "task": "fix", "context": "ну это норм ", "truth": "норм", "typed": "норм", "kind": ""}
+{"id": "slang:131", "task": "fix", "context": "я вчера збс ", "truth": "збс", "typed": "збс", "kind": ""}
+{"id": "slang:132", "task": "fix", "context": "а где имхо ", "truth": "имхо", "typed": "имхо", "kind": ""}
+{"id": "slang:133", "task": "fix", "context": "бля это лол ", "truth": "лол", "typed": "лол", "kind": ""}
+{"id": "slang:134", "task": "fix", "context": "короче кек ", "truth": "кек", "typed": "кек", "kind": ""}
+{"id": "slang:135", "task": "fix", "context": "ну это азаза ", "truth": "азаза", "typed": "азаза", "kind": ""}
+{"id": "slang:136", "task": "fix", "context": "я вчера хз ", "truth": "хз", "typed": "хз", "kind": ""}
+{"id": "slang:137", "task": "fix", "context": "а где мб ", "truth": "мб", "typed": "мб", "kind": ""}
+{"id": "slang:138", "task": "fix", "context": "бля это кст ", "truth": "кст", "typed": "кст", "kind": ""}
+{"id": "slang:139", "task": "fix", "context": "короче пон ", "truth": "пон", "typed": "пон", "kind": ""}
+{"id": "slang:140", "task": "fix", "context": "ну это ниче ", "truth": "ниче", "typed": "ниче", "kind": ""}
+{"id": "slang:141", "task": "fix", "context": "я вчера чё ", "truth": "чё", "typed": "чё", "kind": ""}
+{"id": "slang:142", "task": "fix", "context": "а где щас ", "truth": "щас", "typed": "щас", "kind": ""}
+{"id": "slang:143", "task": "fix", "context": "бля это сёдня ", "truth": "сёдня", "typed": "сёдня", "kind": ""}
+{"id": "slang:144", "task": "fix", "context": "короче зач ", "truth": "зач", "typed": "зач", "kind": ""}
+{"id": "slang:145", "task": "fix", "context": "ну это оч ", "truth": "оч", "typed": "оч", "kind": ""}
+{"id": "slang:146", "task": "fix", "context": "я вчера ваще ", "truth": "ваще", "typed": "ваще", "kind": ""}
+{"id": "slang:147", "task": "fix", "context": "а где вообщем ", "truth": "вообщем", "typed": "вообщем", "kind": ""}
+{"id": "slang:148", "task": "fix", "context": "бля это лайкни ", "truth": "лайкни", "typed": "лайкни", "kind": ""}
+{"id": "slang:149", "task": "fix", "context": "короче репостни ", "truth": "репостни", "typed": "репостни", "kind": ""}
+{"id": "slang:150", "task": "fix", "context": "ну это подпишись ", "truth": "подпишись", "typed": "подпишись", "kind": ""}
+{"id": "slang:151", "task": "fix", "context": "я вчера сабы ", "truth": "сабы", "typed": "сабы", "kind": ""}
+{"id": "slang:152", "task": "fix", "context": "а где сабка ", "truth": "сабка", "typed": "сабка", "kind": ""}
+{"id": "slang:153", "task": "fix", "context": "бля это стримить ", "truth": "стримить", "typed": "стримить", "kind": ""}
+{"id": "slang:154", "task": "fix", "context": "короче стримлю ", "truth": "стримлю", "typed": "стримлю", "kind": ""}
+{"id": "slang:155", "task": "fix", "context": "ну это стримерша ", "truth": "стримерша", "typed": "стримерша", "kind": ""}
+{"id": "slang:156", "task": "fix", "context": "я вчера стримлер ", "truth": "стримлер", "typed": "стримлер", "kind": ""}
+{"id": "slang:157", "task": "fix", "context": "а где модер ", "truth": "модер", "typed": "модер", "kind": ""}
+{"id": "slang:158", "task": "fix", "context": "бля это модерка ", "truth": "модерка", "typed": "модерка", "kind": ""}
+{"id": "slang:159", "task": "fix", "context": "короче забанили ", "truth": "забанили", "typed": "забанили", "kind": ""}
+{"id": "slang:160", "task": "fix", "context": "ну это разбан ", "truth": "разбан", "typed": "разбан", "kind": ""}
+{"id": "slang:161", "task": "fix", "context": "я вчера размут ", "truth": "размут", "typed": "размут", "kind": ""}
+{"id": "slang:162", "task": "fix", "context": "а где мутнул ", "truth": "мутнул", "typed": "мутнул", "kind": ""}
+{"id": "slang:163", "task": "fix", "context": "бля это зумеры ", "truth": "зумеры", "typed": "зумеры", "kind": ""}
+{"id": "slang:164", "task": "fix", "context": "короче бумер ", "truth": "бумер", "typed": "бумер", "kind": ""}
+{"id": "slang:165", "task": "fix", "context": "ну это бумеры ", "truth": "бумеры", "typed": "бумеры", "kind": ""}
+{"id": "slang:166", "task": "fix", "context": "я вчера миллениал ", "truth": "миллениал", "typed": "миллениал", "kind": ""}
+{"id": "slang:167", "task": "fix", "context": "а где сигма ", "truth": "сигма", "typed": "сигма", "kind": ""}
+{"id": "slang:168", "task": "fix", "context": "бля это сигмо ", "truth": "сигмо", "typed": "сигмо", "kind": ""}
+{"id": "slang:169", "task": "fix", "context": "короче скибиди ", "truth": "скибиди", "typed": "скибиди", "kind": ""}
+{"id": "slang:170", "task": "fix", "context": "ну это ризз ", "truth": "ризз", "typed": "ризз", "kind": ""}
+{"id": "slang:171", "task": "fix", "context": "я вчера аура ", "truth": "аура", "typed": "аура", "kind": ""}
+{"id": "slang:172", "task": "fix", "context": "а где аурный ", "truth": "аурный", "typed": "аурный", "kind": ""}
+{"id": "slang:173", "task": "fix", "context": "бля это гига ", "truth": "гига", "typed": "гига", "kind": ""}
+{"id": "slang:174", "task": "fix", "context": "короче чад ", "truth": "чад", "typed": "чад", "kind": ""}
+{"id": "slang:175", "task": "fix", "context": "ну это гигачад ", "truth": "гигачад", "typed": "гигачад", "kind": ""}
+{"id": "slang:176", "task": "fix", "context": "я вчера вписка ", "truth": "вписка", "typed": "вписка", "kind": ""}
+{"id": "slang:177", "task": "fix", "context": "а где вписон ", "truth": "вписон", "typed": "вписон", "kind": ""}
+{"id": "slang:178", "task": "fix", "context": "бля это шмот ", "truth": "шмот", "typed": "шмот", "kind": ""}
+{"id": "slang:179", "task": "fix", "context": "короче шмотка ", "truth": "шмотка", "typed": "шмотка", "kind": ""}
+{"id": "slang:180", "task": "fix", "context": "ну это кроссы ", "truth": "кроссы", "typed": "кроссы", "kind": ""}
+{"id": "slang:181", "task": "fix", "context": "я вчера найки ", "truth": "найки", "typed": "найки", "kind": ""}
+{"id": "slang:182", "task": "fix", "context": "а где адики ", "truth": "адики", "typed": "адики", "kind": ""}
+{"id": "slang:183", "task": "fix", "context": "бля это худи ", "truth": "худи", "typed": "худи", "kind": ""}
+{"id": "slang:184", "task": "fix", "context": "короче оверсайз ", "truth": "оверсайз", "typed": "оверсайз", "kind": ""}
+{"id": "slang:185", "task": "fix", "context": "ну это бомбер ", "truth": "бомбер", "typed": "бомбер", "kind": ""}
+{"id": "slang:186", "task": "fix", "context": "я вчера дрип ", "truth": "дрип", "typed": "дрип", "kind": ""}
+{"id": "slang:187", "task": "fix", "context": "а где маркетплейс ", "truth": "маркетплейс", "typed": "маркетплейс", "kind": ""}
+{"id": "slang:188", "task": "fix", "context": "бля это вайлдберриз ", "truth": "вайлдберриз", "typed": "вайлдберриз", "kind": ""}
+{"id": "slang:189", "task": "fix", "context": "короче озон ", "truth": "озон", "typed": "озон", "kind": ""}
+{"id": "slang:190", "task": "fix", "context": "ну это авито ", "truth": "авито", "typed": "авито", "kind": ""}
+{"id": "slang:191", "task": "fix", "context": "я вчера алик ", "truth": "алик", "typed": "алик", "kind": ""}
+{"id": "slang:192", "task": "fix", "context": "а где алишка ", "truth": "алишка", "typed": "алишка", "kind": ""}
+{"id": "slang:193", "task": "fix", "context": "бля это хайпануть ", "truth": "хайпануть", "typed": "хайпануть", "kind": ""}
+{"id": "slang:194", "task": "fix", "context": "короче хайпит ", "truth": "хайпит", "typed": "хайпит", "kind": ""}
+{"id": "slang:195", "task": "fix", "context": "ну это хейтить ", "truth": "хейтить", "typed": "хейтить", "kind": ""}
+{"id": "slang:196", "task": "fix", "context": "я вчера хейтер ", "truth": "хейтер", "typed": "хейтер", "kind": ""}
+{"id": "slang:197", "task": "fix", "context": "а где абьюз ", "truth": "абьюз", "typed": "абьюз", "kind": ""}
+{"id": "slang:198", "task": "fix", "context": "бля это абьюзер ", "truth": "абьюзер", "typed": "абьюзер", "kind": ""}
+{"id": "slang:199", "task": "fix", "context": "короче газлайтить ", "truth": "газлайтить", "typed": "газлайтить", "kind": ""}
+{"id": "slang:200", "task": "fix", "context": "ну это токсик ", "truth": "токсик", "typed": "токсик", "kind": ""}
+{"id": "slang:201", "task": "fix", "context": "я вчера токсичит ", "truth": "токсичит", "typed": "токсичит", "kind": ""}
+{"id": "slang:202", "task": "fix", "context": "а где триггерит ", "truth": "триггерит", "typed": "триггерит", "kind": ""}
+{"id": "slang:203", "task": "fix", "context": "бля это кансел ", "truth": "кансел", "typed": "кансел", "kind": ""}
+{"id": "slang:204", "task": "fix", "context": "короче шипперить ", "truth": "шипперить", "typed": "шипперить", "kind": ""}
+{"id": "slang:205", "task": "fix", "context": "ну это шипперю ", "truth": "шипперю", "typed": "шипперю", "kind": ""}
+{"id": "slang:206", "task": "fix", "context": "я вчера фандом ", "truth": "фандом", "typed": "фандом", "kind": ""}
+{"id": "slang:207", "task": "fix", "context": "а где косплей ", "truth": "косплей", "typed": "косплей", "kind": ""}
+{"id": "slang:208", "task": "fix", "context": "бля это анимешник ", "truth": "анимешник", "typed": "анимешник", "kind": ""}
+{"id": "slang:209", "task": "fix", "context": "короче анимешница ", "truth": "анимешница", "typed": "анимешница", "kind": ""}
+{"id": "slang:210", "task": "fix", "context": "ну это тян ", "truth": "тян", "typed": "тян", "kind": ""}
+{"id": "slang:211", "task": "fix", "context": "я вчера тянка ", "truth": "тянка", "typed": "тянка", "kind": ""}
+{"id": "slang:212", "task": "fix", "context": "а где тянки ", "truth": "тянки", "typed": "тянки", "kind": ""}
+{"id": "slang:213", "task": "fix", "context": "бля это кун ", "truth": "кун", "typed": "кун", "kind": ""}
+{"id": "slang:214", "task": "fix", "context": "короче няшка ", "truth": "няшка", "typed": "няшка", "kind": ""}
+{"id": "slang:215", "task": "fix", "context": "ну это сенпай ", "truth": "сенпай", "typed": "сенпай", "kind": ""}
+{"id": "slang:216", "task": "fix", "context": "я вчера бро ", "truth": "бро", "typed": "бро", "kind": ""}
+{"id": "slang:217", "task": "fix", "context": "а где броу ", "truth": "броу", "typed": "броу", "kind": ""}
+{"id": "slang:218", "task": "fix", "context": "бля это брат ", "truth": "брат", "typed": "брат", "kind": ""}
+{"id": "slang:219", "task": "fix", "context": "короче братюнь ", "truth": "братюнь", "typed": "братюнь", "kind": ""}
+{"id": "slang:220", "task": "fix", "context": "ну это бротишка ", "truth": "бротишка", "typed": "бротишка", "kind": ""}
+{"id": "slang:221", "task": "fix", "context": "я вчера крашиха ", "truth": "крашиха", "typed": "крашиха", "kind": ""}
+{"id": "slang:222", "task": "fix", "context": "а где краш ", "truth": "краш", "typed": "краш", "kind": ""}
+{"id": "slang:223", "task": "fix", "context": "бля это крашнулось ", "truth": "крашнулось", "typed": "крашнулось", "kind": ""}
+{"id": "slang:224", "task": "fix", "context": "короче лагает ", "truth": "лагает", "typed": "лагает", "kind": ""}
+{"id": "slang:225", "task": "fix", "context": "ну это лагануло ", "truth": "лагануло", "typed": "лагануло", "kind": ""}
+{"id": "slang:226", "task": "fix", "context": "я вчера пингует ", "truth": "пингует", "typed": "пингует", "kind": ""}
+{"id": "slang:227", "task": "fix", "context": "а где фпс ", "truth": "фпс", "typed": "фпс", "kind": ""}
+{"id": "slang:228", "task": "fix", "context": "бля это герцовка ", "truth": "герцовка", "typed": "герцовка", "kind": ""}
+{"id": "slang:229", "task": "fix", "context": "короче видюха ", "truth": "видюха", "typed": "видюха", "kind": ""}
+{"id": "slang:230", "task": "fix", "context": "ну это видяха ", "truth": "видяха", "typed": "видяха", "kind": ""}
+{"id": "slang:231", "task": "fix", "context": "я вчера проц ", "truth": "проц", "typed": "проц", "kind": ""}
+{"id": "slang:232", "task": "fix", "context": "а где оперативка ", "truth": "оперативка", "typed": "оперативка", "kind": ""}
+{"id": "slang:233", "task": "fix", "context": "бля это матплата ", "truth": "матплата", "typed": "матплата", "kind": ""}
+{"id": "slang:234", "task": "fix", "context": "короче куллер ", "truth": "куллер", "typed": "куллер", "kind": ""}
+{"id": "slang:235", "task": "fix", "context": "ну это биос ", "truth": "биос", "typed": "биос", "kind": ""}
+{"id": "slang:236", "task": "fix", "context": "я вчера дрова ", "truth": "дрова", "typed": "дрова", "kind": ""}
+{"id": "slang:237", "task": "fix", "context": "а где винда ", "truth": "винда", "typed": "винда", "kind": ""}
+{"id": "slang:238", "task": "fix", "context": "бля это винде ", "truth": "винде", "typed": "винде", "kind": ""}
+{"id": "slang:239", "task": "fix", "context": "короче линукс ", "truth": "линукс", "typed": "линукс", "kind": ""}
+{"id": "slang:240", "task": "fix", "context": "ну это убунту ", "truth": "убунту", "typed": "убунту", "kind": ""}
+{"id": "slang:241", "task": "fix", "context": "я вчера андроид ", "truth": "андроид", "typed": "андроид", "kind": ""}
+{"id": "slang:242", "task": "fix", "context": "а где айфончик ", "truth": "айфончик", "typed": "айфончик", "kind": ""}
+{"id": "slang:243", "task": "fix", "context": "бля это самсунг ", "truth": "самсунг", "typed": "самсунг", "kind": ""}
+{"id": "slang:244", "task": "fix", "context": "короче сяоми ", "truth": "сяоми", "typed": "сяоми", "kind": ""}
+{"id": "slang:245", "task": "fix", "context": "ну это редми ", "truth": "редми", "typed": "редми", "kind": ""}
+{"id": "slang:246", "task": "fix", "context": "я вчера реалми ", "truth": "реалми", "typed": "реалми", "kind": ""}
+{"id": "slang:247", "task": "fix", "context": "а где хонор ", "truth": "хонор", "typed": "хонор", "kind": ""}
+{"id": "name:0", "task": "fix", "context": "там был Настюха ", "truth": "Настюха", "typed": "Настюха", "kind": ""}
+{"id": "name:1", "task": "fix", "context": "это Катюха ", "truth": "Катюха", "typed": "Катюха", "kind": ""}
+{"id": "name:2", "task": "fix", "context": "я видел что Димон ", "truth": "Димон", "typed": "Димон", "kind": ""}
+{"id": "name:3", "task": "fix", "context": "напиши Санёк ", "truth": "Санёк", "typed": "Санёк", "kind": ""}
+{"id": "name:4", "task": "fix", "context": "там был Лёха ", "truth": "Лёха", "typed": "Лёха", "kind": ""}
+{"id": "name:5", "task": "fix", "context": "это Серый ", "truth": "Серый", "typed": "Серый", "kind": ""}
+{"id": "name:6", "task": "fix", "context": "я видел что Витёк ", "truth": "Витёк", "typed": "Витёк", "kind": ""}
+{"id": "name:7", "task": "fix", "context": "напиши Толян ", "truth": "Толян", "typed": "Толян", "kind": ""}
+{"id": "name:8", "task": "fix", "context": "там был Вован ", "truth": "Вован", "typed": "Вован", "kind": ""}
+{"id": "name:9", "task": "fix", "context": "это Юрец ", "truth": "Юрец", "typed": "Юрец", "kind": ""}
+{"id": "name:10", "task": "fix", "context": "я видел что Мадина ", "truth": "Мадина", "typed": "Мадина", "kind": ""}
+{"id": "name:11", "task": "fix", "context": "напиши Айгуль ", "truth": "Айгуль", "typed": "Айгуль", "kind": ""}
+{"id": "name:12", "task": "fix", "context": "там был Рамзан ", "truth": "Рамзан", "typed": "Рамзан", "kind": ""}
+{"id": "name:13", "task": "fix", "context": "это Аслан ", "truth": "Аслан", "typed": "Аслан", "kind": ""}
+{"id": "name:14", "task": "fix", "context": "я видел что Шамиль ", "truth": "Шамиль", "typed": "Шамиль", "kind": ""}
+{"id": "name:15", "task": "fix", "context": "напиши Зарема ", "truth": "Зарема", "typed": "Зарема", "kind": ""}
+{"id": "name:16", "task": "fix", "context": "там был Тимурчик ", "truth": "Тимурчик", "typed": "Тимурчик", "kind": ""}
+{"id": "name:17", "task": "fix", "context": "это Эльдар ", "truth": "Эльдар", "typed": "Эльдар", "kind": ""}
+{"id": "name:18", "task": "fix", "context": "я видел что Ришат ", "truth": "Ришат", "typed": "Ришат", "kind": ""}
+{"id": "name:19", "task": "fix", "context": "напиши Гульнара ", "truth": "Гульнара", "typed": "Гульнара", "kind": ""}
+{"id": "name:20", "task": "fix", "context": "там был Ибрагим ", "truth": "Ибрагим", "typed": "Ибрагим", "kind": ""}
+{"id": "name:21", "task": "fix", "context": "это Дарина ", "truth": "Дарина", "typed": "Дарина", "kind": ""}
+{"id": "name:22", "task": "fix", "context": "я видел что Милана ", "truth": "Милана", "typed": "Милана", "kind": ""}
+{"id": "name:23", "task": "fix", "context": "напиши Эмин ", "truth": "Эмин", "typed": "Эмин", "kind": ""}
+{"id": "name:24", "task": "fix", "context": "там был Арсен ", "truth": "Арсен", "typed": "Арсен", "kind": ""}
+{"id": "name:25", "task": "fix", "context": "это Карен ", "truth": "Карен", "typed": "Карен", "kind": ""}
+{"id": "name:26", "task": "fix", "context": "я видел что Гор ", "truth": "Гор", "typed": "Гор", "kind": ""}
+{"id": "name:27", "task": "fix", "context": "напиши Ашот ", "truth": "Ашот", "typed": "Ашот", "kind": ""}
+{"id": "name:28", "task": "fix", "context": "там был Вазген ", "truth": "Вазген", "typed": "Вазген", "kind": ""}
+{"id": "name:29", "task": "fix", "context": "это Гиви ", "truth": "Гиви", "typed": "Гиви", "kind": ""}
+{"id": "name:30", "task": "fix", "context": "я видел что Отар ", "truth": "Отар", "typed": "Отар", "kind": ""}
+{"id": "name:31", "task": "fix", "context": "напиши Жанибек ", "truth": "Жанибек", "typed": "Жанибек", "kind": ""}
+{"id": "name:32", "task": "fix", "context": "там был Нурлан ", "truth": "Нурлан", "typed": "Нурлан", "kind": ""}
+{"id": "name:33", "task": "fix", "context": "это Бекзат ", "truth": "Бекзат", "typed": "Бекзат", "kind": ""}
+{"id": "name:34", "task": "fix", "context": "я видел что Айбек ", "truth": "Айбек", "typed": "Айбек", "kind": ""}
+{"id": "name:35", "task": "fix", "context": "напиши Азамат ", "truth": "Азамат", "typed": "Азамат", "kind": ""}
+{"id": "name:36", "task": "fix", "context": "там был Данияр ", "truth": "Данияр", "typed": "Данияр", "kind": ""}
+{"id": "name:37", "task": "fix", "context": "это Алмас ", "truth": "Алмас", "typed": "Алмас", "kind": ""}
+{"id": "name:38", "task": "fix", "context": "я видел что Ержан ", "truth": "Ержан", "typed": "Ержан", "kind": ""}
+{"id": "name:39", "task": "fix", "context": "напиши Асель ", "truth": "Асель", "typed": "Асель", "kind": ""}
+{"id": "name:40", "task": "fix", "context": "там был Хабиб ", "truth": "Хабиб", "typed": "Хабиб", "kind": ""}
+{"id": "name:41", "task": "fix", "context": "это Юлдашев ", "truth": "Юлдашев", "typed": "Юлдашев", "kind": ""}
+{"id": "name:42", "task": "fix", "context": "я видел что Карапетян ", "truth": "Карапетян", "typed": "Карапетян", "kind": ""}
+{"id": "name:43", "task": "fix", "context": "напиши Геворгян ", "truth": "Геворгян", "typed": "Геворгян", "kind": ""}
+{"id": "name:44", "task": "fix", "context": "там был Мкртчян ", "truth": "Мкртчян", "typed": "Мкртчян", "kind": ""}
+{"id": "name:45", "task": "fix", "context": "это Шварцман ", "truth": "Шварцман", "typed": "Шварцман", "kind": ""}
+{"id": "name:46", "task": "fix", "context": "я видел что Гольдберг ", "truth": "Гольдберг", "typed": "Гольдберг", "kind": ""}
+{"id": "name:47", "task": "fix", "context": "напиши Рабинович ", "truth": "Рабинович", "typed": "Рабинович", "kind": ""}
+{"id": "name:48", "task": "fix", "context": "там был Ковальчук ", "truth": "Ковальчук", "typed": "Ковальчук", "kind": ""}
+{"id": "name:49", "task": "fix", "context": "это Гнатюк ", "truth": "Гнатюк", "typed": "Гнатюк", "kind": ""}
+{"id": "name:50", "task": "fix", "context": "я видел что Шевчук ", "truth": "Шевчук", "typed": "Шевчук", "kind": ""}
+{"id": "name:51", "task": "fix", "context": "напиши Лукашук ", "truth": "Лукашук", "typed": "Лукашук", "kind": ""}
+{"id": "name:52", "task": "fix", "context": "там был Бойчук ", "truth": "Бойчук", "typed": "Бойчук", "kind": ""}
+{"id": "name:53", "task": "fix", "context": "это Пушкино ", "truth": "Пушкино", "typed": "Пушкино", "kind": ""}
+{"id": "name:54", "task": "fix", "context": "я видел что Мытищи ", "truth": "Мытищи", "typed": "Мытищи", "kind": ""}
+{"id": "name:55", "task": "fix", "context": "напиши Люберцы ", "truth": "Люберцы", "typed": "Люберцы", "kind": ""}
+{"id": "name:56", "task": "fix", "context": "там был Балашиха ", "truth": "Балашиха", "typed": "Балашиха", "kind": ""}
+{"id": "name:57", "task": "fix", "context": "это Одинцово ", "truth": "Одинцово", "typed": "Одинцово", "kind": ""}
+{"id": "name:58", "task": "fix", "context": "я видел что Химки ", "truth": "Химки", "typed": "Химки", "kind": ""}
+{"id": "name:59", "task": "fix", "context": "напиши Долгопрудный ", "truth": "Долгопрудный", "typed": "Долгопрудный", "kind": ""}
+{"id": "name:60", "task": "fix", "context": "там был Тольятти ", "truth": "Тольятти", "typed": "Тольятти", "kind": ""}
+{"id": "name:61", "task": "fix", "context": "это Сызрань ", "truth": "Сызрань", "typed": "Сызрань", "kind": ""}
+{"id": "name:62", "task": "fix", "context": "я видел что Йошкар ", "truth": "Йошкар", "typed": "Йошкар", "kind": ""}
+{"id": "name:63", "task": "fix", "context": "напиши Чебоксары ", "truth": "Чебоксары", "typed": "Чебоксары", "kind": ""}
+{"id": "name:64", "task": "fix", "context": "там был Нальчик ", "truth": "Нальчик", "typed": "Нальчик", "kind": ""}
+{"id": "name:65", "task": "fix", "context": "это Махачкала ", "truth": "Махачкала", "typed": "Махачкала", "kind": ""}
+{"id": "name:66", "task": "fix", "context": "я видел что Дербент ", "truth": "Дербент", "typed": "Дербент", "kind": ""}
+{"id": "name:67", "task": "fix", "context": "напиши Хасавюрт ", "truth": "Хасавюрт", "typed": "Хасавюрт", "kind": ""}
+{"id": "name:68", "task": "fix", "context": "там был Элиста ", "truth": "Элиста", "typed": "Элиста", "kind": ""}
+{"id": "name:69", "task": "fix", "context": "это Сыктывкар ", "truth": "Сыктывкар", "typed": "Сыктывкар", "kind": ""}
+{"id": "name:70", "task": "fix", "context": "я видел что Ухта ", "truth": "Ухта", "typed": "Ухта", "kind": ""}
+{"id": "name:71", "task": "fix", "context": "напиши Воркута ", "truth": "Воркута", "typed": "Воркута", "kind": ""}
+{"id": "name:72", "task": "fix", "context": "там был Нарьян ", "truth": "Нарьян", "typed": "Нарьян", "kind": ""}
+{"id": "name:73", "task": "fix", "context": "это Салехард ", "truth": "Салехард", "typed": "Салехард", "kind": ""}
+{"id": "name:74", "task": "fix", "context": "я видел что Ноябрьск ", "truth": "Ноябрьск", "typed": "Ноябрьск", "kind": ""}
+{"id": "name:75", "task": "fix", "context": "напиши Нягань ", "truth": "Нягань", "typed": "Нягань", "kind": ""}
+{"id": "name:76", "task": "fix", "context": "там был Сургут ", "truth": "Сургут", "typed": "Сургут", "kind": ""}
+{"id": "name:77", "task": "fix", "context": "это Мегион ", "truth": "Мегион", "typed": "Мегион", "kind": ""}
+{"id": "name:78", "task": "fix", "context": "я видел что Лангепас ", "truth": "Лангепас", "typed": "Лангепас", "kind": ""}

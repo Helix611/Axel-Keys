@@ -1,25 +1,31 @@
-# Подключить свою программу к Axel Keys
+# Интеграции и коллаборации с Axel Keys
 
-[English below](#connect-your-program-to-axel-keys)
+[English below](#integrations-and-collaborations-with-axel-keys)
+
+**[Telegram](https://t.me/AxelTech9)** · **[TikTok](https://www.tiktok.com/@axelsadov)** · **[Код](https://github.com/axelsadovv/Axel-Keys)** · **[Сайт](https://axelsadovv.github.io/axelkeys/)**
+
+## Сначала разрешение
+
+**Интеграция, коллаборация, использование движка или модели: всё только с разрешения автора.** Напишите ему через [Telegram-канал AxelTech](https://t.me/AxelTech9) и расскажите, что за программа и что хотите взять. Пока разрешения нет, ничего из Axel Keys брать нельзя: ни код, ни движок, ни модель, ни словари, ни название, ни значок.
 
 Панель, островок, виджет: любая программа для Windows может показывать, что Axel Keys исправила слово и включена ли она. Код для этого не нужен, хватает сигнала из этого файла. Axel Keys при этом остаётся отдельной программой.
 
 ## Условия
 
-Подключиться можно бесплатно и без отдельного разрешения, если выполнено всё ниже.
+Разрешение действует, только пока выполнено всё ниже. Условия другой коллаборации автор может назвать отдельно, они добавляются к этим.
 
 **Axel Keys видно, и видно, чья она**
 
 1. **Свой раздел.** В настройках есть отдельный раздел или вкладка «Axel Keys» с названием, значком и подписью «Автор: Axel». Не строчка внизу другого раздела.
-2. **Кнопки со ссылками.** В этом разделе четыре отдельные кнопки: «Скачать», «Сайт», «Telegram», «TikTok».
-3. **README и сайт.** В README и на сайте программы, если он есть, написано, что она работает с Axel Keys, с именем автора и теми же ссылками.
-4. **Описание выпуска.** Там, где вы рассказываете об интеграции, есть название Axel Keys и ссылка.
+2. **Кнопки со ссылками.** В этом разделе пять отдельных кнопок: «Скачать», «Telegram», «TikTok», «GitHub», «Сайт».
+3. **README и сайт.** В начале README и на главной странице сайта, на видном месте, а не в конце и не под спойлером, написано, что программа работает с Axel Keys, с именем автора и ссылками на Telegram, TikTok и репозиторий Axel Keys.
+4. **Выпуски, посты и ролики.** Везде, где вы рассказываете об интеграции, есть название Axel Keys, ссылка на Telegram-канал и на репозиторий, а в роликах TikTok отметка @axelsadov.
 
 **Не выдавать за своё**
 
 5. Не писать и не намекать, что исправление текста сделали вы или что оно встроено в вашу программу.
 6. Не менять название и значок Axel Keys и не писать, что автор Axel Keys участвует в вашем проекте или рекомендует его, если он этого не говорил.
-7. Код, модели и словари не копировать. Для них действует [LICENSE](LICENSE).
+7. Код, движок, модели и словари не брать и не копировать без письменного разрешения автора, см. [LICENSE](LICENSE).
 
 **Честная установка**
 
@@ -29,7 +35,7 @@
 
 Если условия нарушены, пользоваться названием и значком Axel Keys и писать «Работает с Axel Keys» нельзя.
 
-**Упоминание у нас.** Условия выше обязательны для всех, но сами по себе не дают упоминания в Axel Keys, на сайте или в канале. Это автор решает отдельно. Хотите взаимный пиар? Напишите и пришлите ссылку на программу, сборку для проверки и ваши каналы.
+**Упоминание у нас.** Разрешение само по себе не даёт упоминания в Axel Keys, на сайте или в канале. Это автор решает отдельно. Хотите взаимный пиар? Напишите через [Telegram-канал](https://t.me/AxelTech9) и пришлите ссылку на программу, сборку для проверки и ваши каналы.
 
 ## Ссылки для кнопок
 
@@ -39,7 +45,7 @@
 | Сайт | https://axelsadovv.github.io/axelkeys/ |
 | Telegram | https://t.me/AxelTech9 |
 | TikTok | https://www.tiktok.com/@axelsadov |
-| Код | https://github.com/axelsadovv/Axel-Keys |
+| GitHub | https://github.com/axelsadovv/Axel-Keys |
 
 Значок: [icon.png](https://axelsadovv.github.io/axelkeys/icon.png).
 
@@ -71,28 +77,32 @@
 
 ---
 
-# Connect your program to Axel Keys
+# Integrations and collaborations with Axel Keys
+
+## Permission first
+
+**An integration, a collaboration, any use of the engine or the model: all of it needs the author's permission.** Write to him through the [AxelTech Telegram channel](https://t.me/AxelTech9) and say what your program is and what you want to use. Without permission nothing of Axel Keys may be taken: not the code, the engine, the model, the dictionaries, the name or the icon.
 
 A bar, an island, a widget: any Windows program can show that Axel Keys has corrected a word and whether it is on. No code of ours is needed, only the signal described here. Axel Keys stays a separate program.
 
 ## Conditions
 
-You may connect free of charge and without asking, as long as all of this is met.
+The permission holds only while all of this is met. The author may add conditions of its own for a particular collaboration.
 
 1. **A section of its own.** Your settings have a separate “Axel Keys” section or tab with the name, the icon and “By Axel”, not a line at the bottom of another section.
-2. **Buttons with links.** That section has four separate buttons: Download, Website, Telegram, TikTok (addresses in the table above).
-3. Your README, and your website if you have one, say that the program works with Axel Keys, with the author's name and the same links.
-4. Wherever you announce the integration, Axel Keys is named and linked.
+2. **Buttons with links.** That section has five separate buttons: Download, Telegram, TikTok, GitHub, Website (addresses in the table above).
+3. The beginning of your README and the front page of your website, in plain sight, say that the program works with Axel Keys, with the author's name and links to the Telegram channel, TikTok and the Axel Keys repository.
+4. Every release note, post and video about the integration names Axel Keys and links the Telegram channel and the repository; TikTok videos tag @axelsadov.
 5. Do not say or suggest that the correction of text is your work or built into your program.
 6. Do not change the name or the icon, and do not claim that the author of Axel Keys takes part in your project or recommends it unless he has said so.
-7. Do not copy the code, the models or the dictionaries: [LICENSE](LICENSE) applies to them.
+7. Do not take or copy the code, the engine, the models or the dictionaries without the author's written permission, see [LICENSE](LICENSE).
 8. Download only the official setup from the [releases page](https://github.com/axelsadovv/Axel-Keys/releases/latest). Do not embed it in your file, change it or host it yourself.
 9. Install Axel Keys only with the person's consent: a question of its own, nothing ticked beforehand.
 10. Showing the corrections can be switched off.
 
 If the conditions are broken, you may not use the name and the icon of Axel Keys or say “Works with Axel Keys”.
 
-Meeting them does not by itself earn a mention in Axel Keys, on its website or in its channel: the author decides that separately. For mutual promotion, write to him with a link to the program, a build to try and your channels.
+Permission does not by itself earn a mention in Axel Keys, on its website or in its channel: the author decides that separately. For mutual promotion, write to him through the [Telegram channel](https://t.me/AxelTech9) with a link to the program, a build to try and your channels.
 
 ## The signal
 

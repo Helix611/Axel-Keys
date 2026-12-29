@@ -1,7 +1,7 @@
 """Every test of this folder at once: `python tests/all.py`. Works on Windows and on Linux.
 
-The tests of the engine, of the program for this system and the exam of quality (exam.py), then a
-short summary to paste into a pull request. `python tests/all.py --quick` runs the exam alone."""
+The tests of the engine, of the program for this system, the exam of quality (exam.py), the large
+sets (sets.py) and the memory and speed (load.py), then a summary to paste into a pull request. `python tests/all.py --quick` runs the exam alone."""
 import os, platform, subprocess, sys, time
 from pathlib import Path
 
@@ -21,6 +21,10 @@ else:
     else:
         steps += [(f"Linux: {n}", ["/usr/bin/python3", "-B", n], ROOT / "linux") for n in ("quality.py", "test_layout.py", "test_recovery.py", "test_rules.py")]
 steps.append(exam)
+steps += [
+    ("Quality: the large sets", [sys.executable, "tests/sets.py"], ROOT),
+    ("Memory and speed", [sys.executable, "tests/load.py"], ROOT),
+]
 if "--quick" in sys.argv:
     steps = [exam]
 

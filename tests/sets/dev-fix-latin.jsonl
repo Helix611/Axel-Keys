@@ -1,0 +1,144 @@
+{"id": "latin:0", "task": "fix", "context": "i use valorant ", "truth": "valorant", "typed": "valorant", "kind": ""}
+{"id": "latin:1", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 dota ", "truth": "dota", "typed": "dota", "kind": ""}
+{"id": "latin:2", "task": "fix", "context": "\u044d\u0442\u043e roblox ", "truth": "roblox", "typed": "roblox", "kind": ""}
+{"id": "latin:3", "task": "fix", "context": "check minecraft ", "truth": "minecraft", "typed": "minecraft", "kind": ""}
+{"id": "latin:4", "task": "fix", "context": "i use genshin ", "truth": "genshin", "typed": "genshin", "kind": ""}
+{"id": "latin:5", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 fortnite ", "truth": "fortnite", "typed": "fortnite", "kind": ""}
+{"id": "latin:6", "task": "fix", "context": "\u044d\u0442\u043e twitch ", "truth": "twitch", "typed": "twitch", "kind": ""}
+{"id": "latin:7", "task": "fix", "context": "check discord ", "truth": "discord", "typed": "discord", "kind": ""}
+{"id": "latin:8", "task": "fix", "context": "i use telegram ", "truth": "telegram", "typed": "telegram", "kind": ""}
+{"id": "latin:9", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 whatsapp ", "truth": "whatsapp", "typed": "whatsapp", "kind": ""}
+{"id": "latin:10", "task": "fix", "context": "\u044d\u0442\u043e tiktok ", "truth": "tiktok", "typed": "tiktok", "kind": ""}
+{"id": "latin:11", "task": "fix", "context": "check kubernetes ", "truth": "kubernetes", "typed": "kubernetes", "kind": ""}
+{"id": "latin:12", "task": "fix", "context": "i use docker ", "truth": "docker", "typed": "docker", "kind": ""}
+{"id": "latin:13", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 nginx ", "truth": "nginx", "typed": "nginx", "kind": ""}
+{"id": "latin:14", "task": "fix", "context": "\u044d\u0442\u043e postgres ", "truth": "postgres", "typed": "postgres", "kind": ""}
+{"id": "latin:15", "task": "fix", "context": "check redis ", "truth": "redis", "typed": "redis", "kind": ""}
+{"id": "latin:16", "task": "fix", "context": "i use figma ", "truth": "figma", "typed": "figma", "kind": ""}
+{"id": "latin:17", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 notion ", "truth": "notion", "typed": "notion", "kind": ""}
+{"id": "latin:18", "task": "fix", "context": "\u044d\u0442\u043e obsidian ", "truth": "obsidian", "typed": "obsidian", "kind": ""}
+{"id": "latin:19", "task": "fix", "context": "check vercel ", "truth": "vercel", "typed": "vercel", "kind": ""}
+{"id": "latin:20", "task": "fix", "context": "i use supabase ", "truth": "supabase", "typed": "supabase", "kind": ""}
+{"id": "latin:21", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 nextjs ", "truth": "nextjs", "typed": "nextjs", "kind": ""}
+{"id": "latin:22", "task": "fix", "context": "\u044d\u0442\u043e vite ", "truth": "vite", "typed": "vite", "kind": ""}
+{"id": "latin:23", "task": "fix", "context": "check webpack ", "truth": "webpack", "typed": "webpack", "kind": ""}
+{"id": "latin:24", "task": "fix", "context": "i use eslint ", "truth": "eslint", "typed": "eslint", "kind": ""}
+{"id": "latin:25", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 prettier ", "truth": "prettier", "typed": "prettier", "kind": ""}
+{"id": "latin:26", "task": "fix", "context": "\u044d\u0442\u043e pytest ", "truth": "pytest", "typed": "pytest", "kind": ""}
+{"id": "latin:27", "task": "fix", "context": "check numpy ", "truth": "numpy", "typed": "numpy", "kind": ""}
+{"id": "latin:28", "task": "fix", "context": "i use pandas ", "truth": "pandas", "typed": "pandas", "kind": ""}
+{"id": "latin:29", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 pytorch ", "truth": "pytorch", "typed": "pytorch", "kind": ""}
+{"id": "latin:30", "task": "fix", "context": "\u044d\u0442\u043e huggingface ", "truth": "huggingface", "typed": "huggingface", "kind": ""}
+{"id": "latin:31", "task": "fix", "context": "check openai ", "truth": "openai", "typed": "openai", "kind": ""}
+{"id": "latin:32", "task": "fix", "context": "i use claude ", "truth": "claude", "typed": "claude", "kind": ""}
+{"id": "latin:33", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 chatgpt ", "truth": "chatgpt", "typed": "chatgpt", "kind": ""}
+{"id": "latin:34", "task": "fix", "context": "\u044d\u0442\u043e midjourney ", "truth": "midjourney", "typed": "midjourney", "kind": ""}
+{"id": "latin:35", "task": "fix", "context": "check ollama ", "truth": "ollama", "typed": "ollama", "kind": ""}
+{"id": "latin:36", "task": "fix", "context": "i use llama ", "truth": "llama", "typed": "llama", "kind": ""}
+{"id": "latin:37", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 mistral ", "truth": "mistral", "typed": "mistral", "kind": ""}
+{"id": "latin:38", "task": "fix", "context": "\u044d\u0442\u043e gemini ", "truth": "gemini", "typed": "gemini", "kind": ""}
+{"id": "latin:39", "task": "fix", "context": "check cursor ", "truth": "cursor", "typed": "cursor", "kind": ""}
+{"id": "latin:40", "task": "fix", "context": "i use vscode ", "truth": "vscode", "typed": "vscode", "kind": ""}
+{"id": "latin:41", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 neovim ", "truth": "neovim", "typed": "neovim", "kind": ""}
+{"id": "latin:42", "task": "fix", "context": "\u044d\u0442\u043e tmux ", "truth": "tmux", "typed": "tmux", "kind": ""}
+{"id": "latin:43", "task": "fix", "context": "check zsh ", "truth": "zsh", "typed": "zsh", "kind": ""}
+{"id": "latin:44", "task": "fix", "context": "i use wsl ", "truth": "wsl", "typed": "wsl", "kind": ""}
+{"id": "latin:45", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 ubuntu ", "truth": "ubuntu", "typed": "ubuntu", "kind": ""}
+{"id": "latin:46", "task": "fix", "context": "\u044d\u0442\u043e debian ", "truth": "debian", "typed": "debian", "kind": ""}
+{"id": "latin:47", "task": "fix", "context": "check arch ", "truth": "arch", "typed": "arch", "kind": ""}
+{"id": "latin:48", "task": "fix", "context": "i use nixos ", "truth": "nixos", "typed": "nixos", "kind": ""}
+{"id": "latin:49", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 geforce ", "truth": "geforce", "typed": "geforce", "kind": ""}
+{"id": "latin:50", "task": "fix", "context": "\u044d\u0442\u043e radeon ", "truth": "radeon", "typed": "radeon", "kind": ""}
+{"id": "latin:51", "task": "fix", "context": "check ryzen ", "truth": "ryzen", "typed": "ryzen", "kind": ""}
+{"id": "latin:52", "task": "fix", "context": "i use intel ", "truth": "intel", "typed": "intel", "kind": ""}
+{"id": "latin:53", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 nvidia ", "truth": "nvidia", "typed": "nvidia", "kind": ""}
+{"id": "latin:54", "task": "fix", "context": "\u044d\u0442\u043e asus ", "truth": "asus", "typed": "asus", "kind": ""}
+{"id": "latin:55", "task": "fix", "context": "check msi ", "truth": "msi", "typed": "msi", "kind": ""}
+{"id": "latin:56", "task": "fix", "context": "i use lenovo ", "truth": "lenovo", "typed": "lenovo", "kind": ""}
+{"id": "latin:57", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 xiaomi ", "truth": "xiaomi", "typed": "xiaomi", "kind": ""}
+{"id": "latin:58", "task": "fix", "context": "\u044d\u0442\u043e realme ", "truth": "realme", "typed": "realme", "kind": ""}
+{"id": "latin:59", "task": "fix", "context": "check huawei ", "truth": "huawei", "typed": "huawei", "kind": ""}
+{"id": "latin:60", "task": "fix", "context": "i use oneplus ", "truth": "oneplus", "typed": "oneplus", "kind": ""}
+{"id": "latin:61", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 spotify ", "truth": "spotify", "typed": "spotify", "kind": ""}
+{"id": "latin:62", "task": "fix", "context": "\u044d\u0442\u043e soundcloud ", "truth": "soundcloud", "typed": "soundcloud", "kind": ""}
+{"id": "latin:63", "task": "fix", "context": "check shazam ", "truth": "shazam", "typed": "shazam", "kind": ""}
+{"id": "latin:64", "task": "fix", "context": "i use netflix ", "truth": "netflix", "typed": "netflix", "kind": ""}
+{"id": "latin:65", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 hulu ", "truth": "hulu", "typed": "hulu", "kind": ""}
+{"id": "latin:66", "task": "fix", "context": "\u044d\u0442\u043e xbox ", "truth": "xbox", "typed": "xbox", "kind": ""}
+{"id": "latin:67", "task": "fix", "context": "check playstation ", "truth": "playstation", "typed": "playstation", "kind": ""}
+{"id": "latin:68", "task": "fix", "context": "i use nintendo ", "truth": "nintendo", "typed": "nintendo", "kind": ""}
+{"id": "latin:69", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 steam ", "truth": "steam", "typed": "steam", "kind": ""}
+{"id": "latin:70", "task": "fix", "context": "\u044d\u0442\u043e epicgames ", "truth": "epicgames", "typed": "epicgames", "kind": ""}
+{"id": "latin:71", "task": "fix", "context": "check faceit ", "truth": "faceit", "typed": "faceit", "kind": ""}
+{"id": "latin:72", "task": "fix", "context": "i use hltv ", "truth": "hltv", "typed": "hltv", "kind": ""}
+{"id": "latin:73", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 navi ", "truth": "navi", "typed": "navi", "kind": ""}
+{"id": "latin:74", "task": "fix", "context": "\u044d\u0442\u043e astralis ", "truth": "astralis", "typed": "astralis", "kind": ""}
+{"id": "latin:75", "task": "fix", "context": "check fnatic ", "truth": "fnatic", "typed": "fnatic", "kind": ""}
+{"id": "latin:76", "task": "fix", "context": "i use donk ", "truth": "donk", "typed": "donk", "kind": ""}
+{"id": "latin:77", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 zywoo ", "truth": "zywoo", "typed": "zywoo", "kind": ""}
+{"id": "latin:78", "task": "fix", "context": "\u044d\u0442\u043e niko ", "truth": "niko", "typed": "niko", "kind": ""}
+{"id": "latin:79", "task": "fix", "context": "check monesy ", "truth": "monesy", "typed": "monesy", "kind": ""}
+{"id": "latin:81", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 yandex ", "truth": "yandex", "typed": "yandex", "kind": ""}
+{"id": "latin:82", "task": "fix", "context": "\u044d\u0442\u043e ozon ", "truth": "ozon", "typed": "ozon", "kind": ""}
+{"id": "latin:83", "task": "fix", "context": "check wildberries ", "truth": "wildberries", "typed": "wildberries", "kind": ""}
+{"id": "latin:84", "task": "fix", "context": "i use avito ", "truth": "avito", "typed": "avito", "kind": ""}
+{"id": "latin:85", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 sber ", "truth": "sber", "typed": "sber", "kind": ""}
+{"id": "latin:86", "task": "fix", "context": "\u044d\u0442\u043e tinkoff ", "truth": "tinkoff", "typed": "tinkoff", "kind": ""}
+{"id": "latin:87", "task": "fix", "context": "check revolut ", "truth": "revolut", "typed": "revolut", "kind": ""}
+{"id": "latin:88", "task": "fix", "context": "i use binance ", "truth": "binance", "typed": "binance", "kind": ""}
+{"id": "latin:89", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 metamask ", "truth": "metamask", "typed": "metamask", "kind": ""}
+{"id": "latin:90", "task": "fix", "context": "\u044d\u0442\u043e solana ", "truth": "solana", "typed": "solana", "kind": ""}
+{"id": "latin:91", "task": "fix", "context": "check ethereum ", "truth": "ethereum", "typed": "ethereum", "kind": ""}
+{"id": "latin:92", "task": "fix", "context": "i use dogecoin ", "truth": "dogecoin", "typed": "dogecoin", "kind": ""}
+{"id": "latin:93", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 memecoin ", "truth": "memecoin", "typed": "memecoin", "kind": ""}
+{"id": "latin:94", "task": "fix", "context": "\u044d\u0442\u043e stablecoin ", "truth": "stablecoin", "typed": "stablecoin", "kind": ""}
+{"id": "latin:95", "task": "fix", "context": "check airdrop ", "truth": "airdrop", "typed": "airdrop", "kind": ""}
+{"id": "latin:96", "task": "fix", "context": "i use kek ", "truth": "kek", "typed": "kek", "kind": ""}
+{"id": "latin:97", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 lmao ", "truth": "lmao", "typed": "lmao", "kind": ""}
+{"id": "latin:98", "task": "fix", "context": "\u044d\u0442\u043e lmfao ", "truth": "lmfao", "typed": "lmfao", "kind": ""}
+{"id": "latin:99", "task": "fix", "context": "check ngl ", "truth": "ngl", "typed": "ngl", "kind": ""}
+{"id": "latin:100", "task": "fix", "context": "i use tbh ", "truth": "tbh", "typed": "tbh", "kind": ""}
+{"id": "latin:101", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 idk ", "truth": "idk", "typed": "idk", "kind": ""}
+{"id": "latin:102", "task": "fix", "context": "\u044d\u0442\u043e imo ", "truth": "imo", "typed": "imo", "kind": ""}
+{"id": "latin:103", "task": "fix", "context": "check afaik ", "truth": "afaik", "typed": "afaik", "kind": ""}
+{"id": "latin:104", "task": "fix", "context": "i use brb ", "truth": "brb", "typed": "brb", "kind": ""}
+{"id": "latin:105", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 gtg ", "truth": "gtg", "typed": "gtg", "kind": ""}
+{"id": "latin:106", "task": "fix", "context": "\u044d\u0442\u043e wyd ", "truth": "wyd", "typed": "wyd", "kind": ""}
+{"id": "latin:107", "task": "fix", "context": "check hmu ", "truth": "hmu", "typed": "hmu", "kind": ""}
+{"id": "latin:108", "task": "fix", "context": "i use sus ", "truth": "sus", "typed": "sus", "kind": ""}
+{"id": "latin:109", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 cap ", "truth": "cap", "typed": "cap", "kind": ""}
+{"id": "latin:110", "task": "fix", "context": "\u044d\u0442\u043e nocap ", "truth": "nocap", "typed": "nocap", "kind": ""}
+{"id": "latin:111", "task": "fix", "context": "check rizz ", "truth": "rizz", "typed": "rizz", "kind": ""}
+{"id": "latin:112", "task": "fix", "context": "i use skibidi ", "truth": "skibidi", "typed": "skibidi", "kind": ""}
+{"id": "latin:113", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 gyatt ", "truth": "gyatt", "typed": "gyatt", "kind": ""}
+{"id": "latin:114", "task": "fix", "context": "\u044d\u0442\u043e delulu ", "truth": "delulu", "typed": "delulu", "kind": ""}
+{"id": "latin:115", "task": "fix", "context": "check simp ", "truth": "simp", "typed": "simp", "kind": ""}
+{"id": "latin:116", "task": "fix", "context": "i use stan ", "truth": "stan", "typed": "stan", "kind": ""}
+{"id": "latin:117", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 yeet ", "truth": "yeet", "typed": "yeet", "kind": ""}
+{"id": "latin:118", "task": "fix", "context": "\u044d\u0442\u043e bruh ", "truth": "bruh", "typed": "bruh", "kind": ""}
+{"id": "latin:119", "task": "fix", "context": "check fr ", "truth": "fr", "typed": "fr", "kind": ""}
+{"id": "latin:120", "task": "fix", "context": "i use ong ", "truth": "ong", "typed": "ong", "kind": ""}
+{"id": "latin:121", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 lowkey ", "truth": "lowkey", "typed": "lowkey", "kind": ""}
+{"id": "latin:122", "task": "fix", "context": "\u044d\u0442\u043e highkey ", "truth": "highkey", "typed": "highkey", "kind": ""}
+{"id": "latin:123", "task": "fix", "context": "check slay ", "truth": "slay", "typed": "slay", "kind": ""}
+{"id": "latin:124", "task": "fix", "context": "i use vibe ", "truth": "vibe", "typed": "vibe", "kind": ""}
+{"id": "latin:125", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 vibecoding ", "truth": "vibecoding", "typed": "vibecoding", "kind": ""}
+{"id": "latin:126", "task": "fix", "context": "\u044d\u0442\u043e devlog ", "truth": "devlog", "typed": "devlog", "kind": ""}
+{"id": "latin:127", "task": "fix", "context": "check gamedev ", "truth": "gamedev", "typed": "gamedev", "kind": ""}
+{"id": "latin:128", "task": "fix", "context": "i use indiehacker ", "truth": "indiehacker", "typed": "indiehacker", "kind": ""}
+{"id": "latin:129", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 shadcn ", "truth": "shadcn", "typed": "shadcn", "kind": ""}
+{"id": "latin:130", "task": "fix", "context": "\u044d\u0442\u043e tailwind ", "truth": "tailwind", "typed": "tailwind", "kind": ""}
+{"id": "latin:131", "task": "fix", "context": "check svelte ", "truth": "svelte", "typed": "svelte", "kind": ""}
+{"id": "latin:132", "task": "fix", "context": "i use astro ", "truth": "astro", "typed": "astro", "kind": ""}
+{"id": "latin:133", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 deno ", "truth": "deno", "typed": "deno", "kind": ""}
+{"id": "latin:134", "task": "fix", "context": "\u044d\u0442\u043e bun ", "truth": "bun", "typed": "bun", "kind": ""}
+{"id": "latin:135", "task": "fix", "context": "check rustup ", "truth": "rustup", "typed": "rustup", "kind": ""}
+{"id": "latin:136", "task": "fix", "context": "i use clippy ", "truth": "clippy", "typed": "clippy", "kind": ""}
+{"id": "latin:137", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 tokio ", "truth": "tokio", "typed": "tokio", "kind": ""}
+{"id": "latin:138", "task": "fix", "context": "\u044d\u0442\u043e serde ", "truth": "serde", "typed": "serde", "kind": ""}
+{"id": "latin:139", "task": "fix", "context": "check axum ", "truth": "axum", "typed": "axum", "kind": ""}
+{"id": "latin:140", "task": "fix", "context": "i use wgpu ", "truth": "wgpu", "typed": "wgpu", "kind": ""}
+{"id": "latin:141", "task": "fix", "context": "\u044f \u0438\u0433\u0440\u0430\u044e \u0432 winit ", "truth": "winit", "typed": "winit", "kind": ""}
+{"id": "latin:142", "task": "fix", "context": "\u044d\u0442\u043e egui ", "truth": "egui", "typed": "egui", "kind": ""}
+{"id": "latin:143", "task": "fix", "context": "check tauri ", "truth": "tauri", "typed": "tauri", "kind": ""}
+{"id": "latin:144", "task": "fix", "context": "i use leptos ", "truth": "leptos", "typed": "leptos", "kind": ""}
