@@ -5,6 +5,8 @@ import numpy as np, torch
 src, out = sys.argv[1:3]
 os.makedirs(out, exist_ok=True)
 ck = torch.load(src, map_location="cpu")
+if "rope_theta" in ck["cfg"]:
+    sys.exit("SwiGLU/RoPE checkpoints are not supported by the Rust model format.")
 c, m = ck["cfg"], {k: v.float() for k, v in ck["model"].items()}
 np.array([c["vocab"], c["d"], c["layers"], c["heads"], c["ff"], c["ctx"]], np.uint32).tofile(out + "/config.u32")
 e = m["emb.weight"]

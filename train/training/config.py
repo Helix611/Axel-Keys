@@ -19,7 +19,23 @@ def parse_args():
     ap.add_argument("--d", type=int, default=256)
     ap.add_argument("--layers", type=int, default=4)
     ap.add_argument("--heads", type=int, default=4)
-    ap.add_argument("--ff", type=int, default=768)
+    ap.add_argument("--ff", type=int, help="768, or 512 with --swiglu-rope")
+    ap.add_argument(
+        "--swiglu-rope",
+        action="store_true",
+        help="experimental PyTorch model with SwiGLU, RoPE and RMSNorm (no Rust export)",
+    )
+    ap.add_argument(
+        "--kv-heads",
+        type=int,
+        help="KV heads for --swiglu-rope (default 2, or infer from --start)",
+    )
+    ap.add_argument(
+        "--qk-norm",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="per-head Q/K RMSNorm for --swiglu-rope (on for new models, inferred for --start)",
+    )
     ap.add_argument("--batch", type=int, default=160)
     ap.add_argument("--ctx", type=int, default=64)
     ap.add_argument("--lr", type=float, default=2e-3)
@@ -53,4 +69,12 @@ def parse_args():
         default=0.03,
         help="share of input words hidden as unknown, so typos do not confuse the model",
     )
-    return ap.parse_args()
+    args = ap.parse_args()
+    if not args.swiglu_rope:
+        if args.qk_norm is not None:
+            ap.error("--qk-norm and --no-qk-norm require --swiglu-rope")
+        if args.kv_heads is not None:
+            ap.error("--kv-heads requires --swiglu-rope")
+    if args.ff is None:
+        args.ff = 512 if args.swiglu_rope else 768
+    return args
