@@ -1,0 +1,33 @@
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+
+@torch.no_grad()
+def evaluate(model, held, args):
+    device = model.bias.device
+    model.eval()
+    res = {}
+    for n, m in held:
+        k = min((len(m) - 1) // args.ctx, 48)
+        if k < 1:
+            continue
+        x = torch.from_numpy(
+            np.stack(
+                [m[i * args.ctx : (i + 1) * args.ctx + 1] for i in range(k)]
+            ).astype(np.int64)
+        ).to(device)
+        tot = c = 0
+        for xb in x.split(8):
+            with torch.autocast("cuda", torch.float16):
+                h = model(xb[:, :-1])
+            h = h.float().reshape(-1, args.d)
+            y = xb[:, 1:].reshape(-1)
+            for hh, yy in zip(h.split(256), y.split(256)):
+                tot += F.cross_entropy(
+                    hh @ model.emb.weight.T + model.bias, yy, reduction="sum"
+                ).item()
+                c += len(yy)
+        res[n] = round(tot / c, 3)
+    model.train()
+    return res
