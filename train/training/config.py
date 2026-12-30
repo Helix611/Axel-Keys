@@ -6,6 +6,12 @@ FIRST_WORD = 15
 def parse_args():
     ap = argparse.ArgumentParser()
     ap.add_argument("tokens")
+    ap.add_argument(
+        "--device",
+        choices=("auto", "cpu", "cuda"),
+        default="auto",
+        help="auto selects CUDA when available, otherwise CPU",
+    )
     ap.add_argument("vocab")
     ap.add_argument("out")
     ap.add_argument("--hours", type=float, default=3)

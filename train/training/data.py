@@ -11,7 +11,7 @@ def load_counts(path):
         return np.array([int(line.split("\t")[1]) for line in lines], dtype=np.float64)
 
 
-def load_data(args, vocab_size, pool):
+def load_data(args, vocab_size, pool, device):
     rng = np.random.default_rng(1)
     read_rng = np.random.default_rng(2)
     # Share of each source in a batch. Chat-like text matters most.
@@ -129,6 +129,9 @@ def load_data(args, vocab_size, pool):
         out = np.empty((args.batch, args.ctx + 1), dtype=np.int64)
         for i, s in enumerate(which):
             out[i] = feeds[s].window()
-        return torch.from_numpy(out).pin_memory().to("cuda", non_blocking=True)
+        batch_tensor = torch.from_numpy(out)
+        if device.type == "cuda":
+            return batch_tensor.pin_memory().to(device, non_blocking=True)
+        return batch_tensor
 
     return batch, held
