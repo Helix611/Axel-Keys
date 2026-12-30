@@ -1,6 +1,7 @@
 import torch
 
 from .config import FIRST_WORD
+from .runtime import autocast
 
 
 def make_loss(model, counts, args):
@@ -23,7 +24,7 @@ def make_loss(model, counts, args):
             ).clamp_(max=len(tail) - 1)
             + head_size
         )
-        with torch.autocast("cuda", torch.float16):
+        with autocast(device):
             head = h @ model.emb.weight[:head_size].T
             tl = h @ model.emb.weight[neg].T
 

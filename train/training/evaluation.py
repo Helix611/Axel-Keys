@@ -2,6 +2,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from .runtime import autocast
+
 
 @torch.no_grad()
 def evaluate(model, held, args):
@@ -19,7 +21,7 @@ def evaluate(model, held, args):
         ).to(device)
         tot = c = 0
         for xb in x.split(8):
-            with torch.autocast("cuda", torch.float16):
+            with autocast(device):
                 h = model(xb[:, :-1])
             h = h.float().reshape(-1, args.d)
             y = xb[:, 1:].reshape(-1)

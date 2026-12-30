@@ -6,7 +6,7 @@ import torch
 from .checkpoint import save
 from .config import FIRST_WORD
 from .evaluation import evaluate
-from .runtime import Polite, prevent_sleep
+from .runtime import Polite, autocast, prevent_sleep
 
 
 def train_step(model, batch, optimizer, scaler, loss_fn, polite, args):
@@ -21,12 +21,13 @@ def train_step(model, batch, optimizer, scaler, loss_fn, polite, args):
             x = x.masked_fill(
                 (x >= FIRST_WORD) & (torch.rand(x.shape, device=device) < args.unk), 0
             )
-        with torch.autocast("cuda", torch.float16):
+        with autocast(device):
             h = model(x, drop=0.05)
         loss = loss_fn(h, part[:, 1:])
         scaler.scale(loss * (len(part) / len(batch))).backward()
         if quiet:
-            torch.cuda.synchronize()
+            if device.type == "cuda":
+                torch.cuda.synchronize(device)
             time.sleep(2 * (time.time() - began))
     scaler.unscale_(optimizer)
     torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -36,6 +37,8 @@ def train_step(model, batch, optimizer, scaler, loss_fn, polite, args):
 
 
 def train(model, batch, held, loss_fn, args):
+    device = model.bias.device
+    use_cuda = device.type == "cuda"
     decay, rest = [], []
     for name, parameter in model.named_parameters():
         if parameter.ndim == 2 and "emb" not in name and "pos" not in name:
@@ -46,9 +49,9 @@ def train(model, batch, held, loss_fn, args):
         [{"params": decay, "weight_decay": 0.02}, {"params": rest, "weight_decay": 0}],
         lr=args.lr,
         betas=(0.9, 0.99),
-        fused=True,
+        fused=use_cuda,
     )
-    scaler = torch.amp.GradScaler()
+    scaler = torch.amp.GradScaler(enabled=use_cuda)
     polite = Polite(args.loud)
     prevent_sleep()
     if args.until:
@@ -82,14 +85,18 @@ def train(model, batch, held, loss_fn, args):
             value = loss.item()
             avg = value if avg is None else 0.97 * avg + 0.03 * value
         if step == 100:
-            torch.cuda.synchronize()
+            if device.type == "cuda":
+                torch.cuda.synchronize(device)
             t100 = time.time()
         if step == 300:
-            torch.cuda.synchronize()
-            print(
-                f"speed {200 / (time.time() - t100):.2f} steps/s, memory {torch.cuda.max_memory_allocated() / 2**30:.1f} GB",
-                flush=True,
-            )
+            if device.type == "cuda":
+                torch.cuda.synchronize(device)
+            message = f"speed {200 / (time.time() - t100):.2f} steps/s"
+            if use_cuda:
+                message += (
+                    f", memory {torch.cuda.max_memory_allocated(device) / 2**30:.1f} GB"
+                )
+            print(message, flush=True)
         step += 1
         if step % 1000 == 0:
             print(
